@@ -1,0 +1,212 @@
+From cd7b139f2d54d59ebd4f9e2925eb8ab14c2f972e Mon Sep 17 00:00:00 2001
+From: Sheldon <sheldon@localhost>
+Date: Wed, 23 Dec 2026 22:58:49 +0100
+Subject: [PATCH 18/19] mt8695-common: drop the dead Fire OS init entries
+
+They start scripts that are not in the ROM, create directories nobody uses
+or that init already creates, and write to /dev/wmtWifi, which does not
+exist: the write itself created a regular file in /dev. vendor_init has no
+business touching most of them.
+
+Two properties that vendor_init may not set move to system.prop.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ BoardConfigCommon.mk             |  1 +
+ rootdir/etc/init.connectivity.rc |  2 --
+ rootdir/etc/init.mt8695.rc       | 17 ---------
+ rootdir/etc/init.project.rc      | 59 --------------------------------
+ system.prop                      |  5 +++
+ vendor.prop                      |  4 ---
+ 6 files changed, 6 insertions(+), 82 deletions(-)
+ create mode 100644 system.prop
+
+diff --git a/BoardConfigCommon.mk b/BoardConfigCommon.mk
+index ecc03e3..745d69b 100644
+--- a/BoardConfigCommon.mk
++++ b/BoardConfigCommon.mk
+@@ -78,6 +78,7 @@ BOARD_VENDOR := amazon
+ TARGET_BOARD_PLATFORM := mt8695
+ 
+ # Properties
++TARGET_SYSTEM_PROP := $(COMMON_PATH)/system.prop
+ TARGET_VENDOR_PROP := $(COMMON_PATH)/vendor.prop
+ 
+ # Recovery
+diff --git a/rootdir/etc/init.connectivity.rc b/rootdir/etc/init.connectivity.rc
+index 456237a..ee59e23 100644
+--- a/rootdir/etc/init.connectivity.rc
++++ b/rootdir/etc/init.connectivity.rc
+@@ -10,8 +10,6 @@ on post-fs-data
+     chmod 666 /dev/gps_emi
+ 
+     # WiFi
+-    mkdir /data/misc/wifi 0770 wifi wifi
+-    mkdir /data/misc/wifi/sockets 0770 wifi wifi
+     mkdir /data/misc/wpa_supplicant 0770 wifi wifi
+     mkdir /data/vendor/wifi 0770 wifi wifi
+     mkdir /data/vendor/wifi/wpa 0770 wifi wifi
+diff --git a/rootdir/etc/init.mt8695.rc b/rootdir/etc/init.mt8695.rc
+index 5d12860..5acccf5 100644
+--- a/rootdir/etc/init.mt8695.rc
++++ b/rootdir/etc/init.mt8695.rc
+@@ -78,9 +78,6 @@ on post-fs-data
+     # Radio
+     mkdir /dev/radio 0770 radio radio
+ 
+-    # DRM
+-    mkdir /data/drm/wv 0770 drm system
+-
+     # NFC
+     mkdir /data/nfc_socket 0771 nfc radio
+ 
+@@ -103,13 +100,6 @@ on post-fs-data
+     # GPU
+     chmod 666 /dev/mali0
+ 
+-    # DRM
+-    mkdir /data/key_provisioning
+-    chmod 0770 /data/key_provisioning
+-    chown system system /data/key_provisioning
+-    mkdir /data/playready 0770 drm drmrpc
+-    mkdir /data/securetime 0770 media mediadrm
+-
+     # CCT
+     mkdir /mnt/vendor/cct
+     chown root system /mnt/vendor/cct
+@@ -506,13 +496,6 @@ on property:dev.bootcomplete=1
+ on property:sys.boot_completed=1
+     write /proc/bootprof 0
+ 
+-# WiFi
+-on property:wlan.driver.status=ok
+-    write /dev/wmtWifi "1"
+-
+-on property:wlan.driver.status=unloaded
+-    write /dev/wmtWifi "0"
+-
+ # Service to populate readonly property
+ service devcfg /vendor/bin/devcfg.sh
+     class main
+diff --git a/rootdir/etc/init.project.rc b/rootdir/etc/init.project.rc
+index 24f91ec..94a4322 100644
+--- a/rootdir/etc/init.project.rc
++++ b/rootdir/etc/init.project.rc
+@@ -1,10 +1,3 @@
+-on early-boot
+-    start usb_cp_type
+-
+-# P2P
+-on property:wlan.interface.p2p.group=*
+-    start ozwpan
+-
+ on init
+     # Dynamic boost
+     chmod 0660 /sys/devices/platform/dynamic_boost/dynamic_boost
+@@ -14,9 +7,6 @@ on init
+     write /sys/power/wake_lock disablesuspend
+ 
+ on post-fs-data
+-    # DRM
+-    start amzn_drmprov
+-
+     # Bluetooth
+     insmod /vendor/lib/modules/btmtksdio.ko
+ 
+@@ -36,60 +26,11 @@ on post-fs-data
+     # WLAN driver
+     insmod /vendor/lib/modules/wlan_mt76x3_sdio.ko
+ 
+-    # Audio system init
+-    start audio_sys_init
+-
+-service audio_sys_init /vendor/bin/audio_sys_init.sh
+-    disabled
+-    user root
+-    oneshot
+-
+ on property:dev.bootcomplete=1
+     write /proc/sys/vm/swappiness 100
+ 
+-# USB
+-service usb_cp_type /system/bin/amzn_usb_cp_type.sh
+-    disabled
+-    user root
+-    oneshot
+-
+-service ozwpan /vendor/bin/ozwpan.sh
+-    disabled
+-    oneshot
+-    user root
+-
+-service amzn_drmprov /system/bin/amzn_drmprov_check
+-    class main
+-    user root
+-    group system drmrpc
+-    oneshot
+-    disabled
+-
+-service wipe_fosflags /vendor/etc/init.fosflags.sh wipe
+-    class core
+-    oneshot
+-    disabled
+-
+-service backup_drms /vendor/bin/amzn_drmprov_tool --backup
+-    class main
+-    user root
+-    group system drmrpc
+-    oneshot
+-    disabled
+-
+-on property:amazon.fos_flags.wipe=1
+-    start backup_drms
+-    start wipe_fosflags
+-
+ on property:sys.boot_completed=1
+     # KSM
+     write /sys/kernel/mm/ksm/pages_to_scan 100
+     write /sys/kernel/mm/ksm/sleep_millisecs 500
+     write /sys/kernel/mm/ksm/run 1
+-
+-# The following change requires that the corresponding change be made in the
+-# device's system.prop file, and is required because "ip_local_reserved_ports"
+-# is too long. Additional ephemeral port reservations should be added to the
+-# ip_loc_res_ports var in the system.prop
+-on property:sys.sysctl.ip_loc_res_ports=*
+-    write /proc/sys/net/ipv4/ip_local_reserved_ports ${sys.sysctl.ip_loc_res_ports}
+diff --git a/system.prop b/system.prop
+new file mode 100644
+index 0000000..7b081db
+--- /dev/null
++++ b/system.prop
+@@ -0,0 +1,5 @@
++# Fastbootd
++ro.fastbootd.available=true
++
++# Graphics
++service.sf.prime_shader_cache=0
+diff --git a/vendor.prop b/vendor.prop
+index e9cf318..eea3705 100644
+--- a/vendor.prop
++++ b/vendor.prop
+@@ -12,9 +12,6 @@ drm.service.enabled=true
+ ro.amzn_drm.pr3_file=/data/vendor/playready/AIVDrmStore
+ ro.vendor.mtk_widevine_drm_l1_support=1
+ 
+-# Fastbootd
+-ro.fastbootd.available=true
+-
+ # HDMI
+ persist.sys.hdmi.keep_awake=false
+ ro.hdmi.wake_on_hotplug=false
+@@ -100,7 +97,6 @@ ro.vendor.mtk_sec_video_path_support=1
+ ro.vendor.nrdp.audio.mixer.buffersize=2048
+ ro.vendor.nrdp.modelgroup=FIRETVSTICK2020
+ ro.vendor.nrdp.validation=ninja_7
+-service.sf.prime_shader_cache=0
+ vendor.mtk.vdec.waitkeyframeforplay=1
+ wifi.interface=wlan0
+ zygote.critical_window.minute=10
+-- 
+2.53.0
+

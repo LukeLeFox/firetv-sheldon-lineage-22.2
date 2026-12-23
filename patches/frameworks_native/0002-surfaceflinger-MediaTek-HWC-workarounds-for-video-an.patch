@@ -1,0 +1,112 @@
+From 0a7f192fd4e07e54ea5e4fd864c8ce5af492466d Mon Sep 17 00:00:00 2001
+From: Sheldon <sheldon@localhost>
+Date: Tue, 22 Dec 2026 18:44:03 +0100
+Subject: [PATCH] surfaceflinger: MediaTek HWC workarounds for video and secure
+ buffers (flag gated)
+
+Port of the LOS 20 sheldon workarounds by Florian Schmidt (3fb72a4, 3ff5536):
+- resubmit hardware-decoded video buffers to HWC on every frame;
+- recreate the HWC layer when a protected buffer is replaced by a 1x1
+  placeholder, so the secure video memory session is released.
+
+Change-Id: I2efd9fdde77ed986da1d3aabf0e6e5b7ad95ea08
+---
+ services/surfaceflinger/Android.bp            | 24 +++++++++++++++++++
+ .../CompositionEngine/src/OutputLayer.cpp     |  8 +++++++
+ services/surfaceflinger/Layer.cpp             | 24 +++++++++++++++++++
+ 3 files changed, 56 insertions(+)
+
+diff --git a/services/surfaceflinger/Android.bp b/services/surfaceflinger/Android.bp
+index 4526ade..8b6bfa7 100644
+--- a/services/surfaceflinger/Android.bp
++++ b/services/surfaceflinger/Android.bp
+@@ -23,8 +23,32 @@ cc_aconfig_library {
+     aconfig_declarations: "surfaceflinger_flags",
+ }
+ 
++soong_config_module_type {
++    name: "surfaceflinger_workarounds_cc_defaults",
++    module_type: "cc_defaults",
++    config_namespace: "surfaceflinger_workarounds",
++    bool_variables: [
++        "force_hwc_buffer_resubmit_video",
++        "force_hwc_layer_recreate_protected_to_1x1",
++    ],
++    properties: ["cppflags"],
++}
++
++surfaceflinger_workarounds_cc_defaults {
++    name: "surfaceflinger_workarounds_defaults",
++    soong_config_variables: {
++        force_hwc_buffer_resubmit_video: {
++            cppflags: ["-DSF_FORCE_HWC_BUFFER_RESUBMIT_VIDEO=1"],
++        },
++        force_hwc_layer_recreate_protected_to_1x1: {
++            cppflags: ["-DSF_FORCE_HWC_LAYER_RECREATE_PROTECTED_TO_1X1=1"],
++        },
++    },
++}
++
+ cc_defaults {
+     name: "surfaceflinger_defaults",
++    defaults: ["surfaceflinger_workarounds_defaults"],
+     cflags: [
+         "-Wall",
+         "-Werror",
+diff --git a/services/surfaceflinger/CompositionEngine/src/OutputLayer.cpp b/services/surfaceflinger/CompositionEngine/src/OutputLayer.cpp
+index 68eba2d..5098b25 100644
+--- a/services/surfaceflinger/CompositionEngine/src/OutputLayer.cpp
++++ b/services/surfaceflinger/CompositionEngine/src/OutputLayer.cpp
+@@ -843,6 +843,14 @@ void OutputLayer::writeBufferStateToHWC(HWC2::Layer* hwcLayer,
+         } else {
+             hwcSlotAndBuffer =
+                     state.hwc->hwcBufferCache.getHwcSlotAndBuffer(outputIndependentState.buffer);
++#ifdef SF_FORCE_HWC_BUFFER_RESUBMIT_VIDEO
++            // MediaTek HWC needs hardware-decoded video buffers (private usage bit 0x400000)
++            // resubmitted every frame even when they are already cached in a slot.
++            if (CC_UNLIKELY(outputIndependentState.buffer &&
++                            (outputIndependentState.buffer->getUsage() & 0x00400000) != 0)) {
++                hwcSlotAndBuffer.buffer = outputIndependentState.buffer;
++            }
++#endif
+             hwcFence = outputIndependentState.acquireFence;
+             // Keep track of the active buffer ID so when it's discarded we uncache it last so its
+             // slot will be used first, allowing the memory to be freed as soon as possible.
+diff --git a/services/surfaceflinger/Layer.cpp b/services/surfaceflinger/Layer.cpp
+index 195461f..44af333 100644
+--- a/services/surfaceflinger/Layer.cpp
++++ b/services/surfaceflinger/Layer.cpp
+@@ -1267,6 +1267,30 @@ void Layer::gatherBufferInfo() {
+         decrementPendingBufferCount();
+     }
+ 
++#ifdef SF_FORCE_HWC_LAYER_RECREATE_PROTECTED_TO_1X1
++    // MediaTek HWC keeps a secure (protected) buffer alive when the layer's buffer is replaced by
++    // a 1x1 placeholder (video player closed without leaving the app), so the secure video memory
++    // session is never released and the next DRM playback fails. Recreate the HWC layer instead.
++    if (CC_UNLIKELY(mBufferInfo.mBuffer &&
++                    (mBufferInfo.mBuffer->getUsage() & GRALLOC_USAGE_PROTECTED) != 0 &&
++                    mDrawingState.buffer->getWidth() == 1 &&
++                    mDrawingState.buffer->getHeight() == 1 &&
++                    (mDrawingState.buffer->getUsage() & GRALLOC_USAGE_PROTECTED) == 0)) {
++        ftl::FakeGuard guard(mFlinger->mStateLock);
++        const auto display = mFlinger->getDefaultDisplayDeviceLocked();
++        auto* outputLayer = display ? findOutputLayerForDisplay(display.get()) : nullptr;
++        const auto halDisplayId = outputLayer && outputLayer->getOutput().getDisplayId()
++                ? HalDisplayId::tryCast(*outputLayer->getOutput().getDisplayId())
++                : std::nullopt;
++        if (auto newHwcLayer =
++                    halDisplayId ? mFlinger->getHwComposer().createLayer(*halDisplayId) : nullptr) {
++            ALOGD("Recreated HWC layer for %s after protected -> 1x1 buffer swap",
++                  getDebugName());
++            outputLayer->setHwcLayer(std::move(newHwcLayer));
++            mFlinger->scheduleRepaint();
++        }
++    }
++#endif
+     mBufferInfo.mBuffer = mDrawingState.buffer;
+     mBufferInfo.mReleaseBufferEndpoint = mDrawingState.releaseBufferEndpoint;
+     mBufferInfo.mFence = mDrawingState.acquireFence;
+-- 
+2.53.0
+

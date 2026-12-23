@@ -1,0 +1,30 @@
+From 377abee79c0f6475b05dc42dcebd70650e856308 Mon Sep 17 00:00:00 2001
+From: Sheldon <sheldon@localhost>
+Date: Tue, 22 Dec 2026 10:25:57 +0100
+Subject: [PATCH] sheldon: use public own address for BLE (remote reconnection)
+
+Sets bluetooth.core.gap.le.privacy.own_address_type.enabled=false; needs
+the local Bluetooth patch that honours it on Android.
+---
+ device.mk | 5 +++++
+ 1 file changed, 5 insertions(+)
+
+diff --git a/device.mk b/device.mk
+index 8826677..e565908 100644
+--- a/device.mk
++++ b/device.mk
+@@ -10,6 +10,11 @@ $(call inherit-product, device/amazon/mt8695-common/mt8695.mk)
+ PRODUCT_SOONG_NAMESPACES += \
+     $(LOCAL_PATH)
+ 
++# Bluetooth: keep LE privacy but use the public address as initiator, so
++# the BLE remote reconnects after reboot (patches/bluetooth, BT_IR.md)
++PRODUCT_PRODUCT_PROPERTIES += \
++    bluetooth.core.gap.le.privacy.own_address_type.enabled=false
++
+ # Shipping API Level
+ PRODUCT_SHIPPING_API_LEVEL := 28
+ 
+-- 
+2.53.0
+

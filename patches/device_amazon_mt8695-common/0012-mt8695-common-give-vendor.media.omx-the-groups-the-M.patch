@@ -1,0 +1,32 @@
+From 21c9c0f106bc564239086651b42b2f4042f59528 Mon Sep 17 00:00:00 2001
+From: Sheldon <sheldon@localhost>
+Date: Tue, 22 Dec 2026 17:34:41 +0100
+Subject: [PATCH] mt8695-common: give vendor.media.omx the groups the MTK
+ decoders need
+
+---
+ rootdir/etc/init.mt8695.rc | 11 +++++++++++
+ 1 file changed, 11 insertions(+)
+
+diff --git a/rootdir/etc/init.mt8695.rc b/rootdir/etc/init.mt8695.rc
+index e2f2cab..83708f7 100644
+--- a/rootdir/etc/init.mt8695.rc
++++ b/rootdir/etc/init.mt8695.rc
+@@ -525,3 +525,14 @@ service devcfg /vendor/bin/devcfg.sh
+ # LOS 20 removed it with disable_configstore, which no longer exists.
+ on boot
+     stop vendor.configstore-hal
++
++# MTK OMX decoders open /dev/Vcodec*, /dev/MTK_SMI and /dev/mtk_vq_mgr
++# (owned media:system 0660); without these groups they fail with
++# "Cannot init driver". Same override as the LOS 20 tree.
++service vendor.media.omx /vendor/bin/hw/android.hardware.media.omx@1.0-service
++    override
++    class main
++    user mediacodec
++    group camera drmrpc mediadrm media_rw sdcard_rw media system audio inet net_bt net_bt_admin net_bw_acct sdcard_r
++    ioprio rt 4
++    task_profiles ProcessCapacityHigh
+-- 
+2.53.0
+

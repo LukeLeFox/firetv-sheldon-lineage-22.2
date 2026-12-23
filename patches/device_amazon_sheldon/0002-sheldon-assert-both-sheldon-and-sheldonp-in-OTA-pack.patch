@@ -1,0 +1,29 @@
+From 1268ecc8d40231a5caaf12d476c141afb9cf3fb4 Mon Sep 17 00:00:00 2001
+From: Sheldon <sheldon@localhost>
+Date: Tue, 22 Dec 2026 08:50:10 +0100
+Subject: [PATCH] sheldon: assert both sheldon and sheldonp in OTA packages
+
+lineage-20 sets TARGET_OTA_ASSERT_DEVICE := sheldon,sheldonp and its v0.5
+package asserts both; the lineage-22.1 skeleton only asserts sheldon, which
+would abort (E3004) on a recovery reporting sheldonp (Fire TV Stick 3rd Gen).
+---
+ BoardConfig.mk | 3 +++
+ 1 file changed, 3 insertions(+)
+
+diff --git a/BoardConfig.mk b/BoardConfig.mk
+index a394128..c811385 100644
+--- a/BoardConfig.mk
++++ b/BoardConfig.mk
+@@ -10,6 +10,9 @@ BOARD_CACHEIMAGE_PARTITION_SIZE := 536870912
+ BOARD_USERDATAIMAGE_PARTITION_SIZE := 5498715136
+ BOARD_SYSTEMIMAGE_PARTITION_SIZE := 1572864000
+ 
++# OTA assert: same as lineage-20 (BoardConfig.mk:104), covers Lite and 3rd Gen
++TARGET_OTA_ASSERT_DEVICE := sheldon,sheldonp
++
+ # Inherit from mt8695-common
+ include device/amazon/mt8695-common/BoardConfigCommon.mk
+ 
+-- 
+2.53.0
+

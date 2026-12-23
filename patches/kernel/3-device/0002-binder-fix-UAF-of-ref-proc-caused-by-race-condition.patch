@@ -1,0 +1,39 @@
+From 22a148b13876b1419890f5ec8fa83b6f306fa426 Mon Sep 17 00:00:00 2001
+From: Sheldon <sheldon@localhost>
+Date: Mon, 21 Dec 2026 16:52:40 +0100
+Subject: [PATCH 2/4] binder: fix UAF of ref->proc caused by race condition
+
+Backport of upstream a0e44c64b6061dda7e00b7c458e4523e2331b739 (applies
+unchanged). Fixes CVE-2022-20421 ("Bad Spin").
+
+Project Sheldon M2 security backport.
+---
+ drivers/android/binder.c | 12 ++++++++++++
+ 1 file changed, 12 insertions(+)
+
+diff --git a/drivers/android/binder.c b/drivers/android/binder.c
+index 77e5af1d344f..acea336e33ec 100644
+--- a/drivers/android/binder.c
++++ b/drivers/android/binder.c
+@@ -1971,6 +1971,18 @@ static int binder_inc_ref_for_node(struct binder_proc *proc,
+ 	}
+ 	ret = binder_inc_ref_olocked(ref, strong, target_list);
+ 	*rdata = ref->data;
++	if (ret && ref == new_ref) {
++		/*
++		 * Cleanup the failed reference here as the target
++		 * could now be dead and have already released its
++		 * references by now. Calling on the new reference
++		 * with strong=0 and a tmp_refs will not decrement
++		 * the node. The new_ref gets kfree'd below.
++		 */
++		binder_cleanup_ref_olocked(new_ref);
++		ref = NULL;
++	}
++
+ 	binder_proc_unlock(proc);
+ 	if (new_ref && ref != new_ref)
+ 		/*
+-- 
+2.53.0
+

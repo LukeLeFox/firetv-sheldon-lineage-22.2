@@ -1,0 +1,32 @@
+From a3bd478762f158164ef2ac09a5f06c9492969095 Mon Sep 17 00:00:00 2001
+From: Sheldon <sheldon@localhost>
+Date: Tue, 22 Dec 2026 21:31:54 +0100
+Subject: [PATCH] sheldon: disable the userfaultfd GC (kernel 4.4 lacks
+ userfaultfd)
+
+odrefresh logged 'Userfaultfd GC check failed (kernel_supports_uffd: false)'
+and found the system_server artifacts missing, so the preopted code was not
+used.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ device.mk | 6 ++++++
+ 1 file changed, 6 insertions(+)
+
+diff --git a/device.mk b/device.mk
+index 054c799..8895ce2 100644
+--- a/device.mk
++++ b/device.mk
+@@ -53,3 +53,9 @@ PRODUCT_COPY_FILES += \
+ 
+ # As LOS 20 go_opt.mk: no Scudo sanitizer (see BoardConfig.mk MALLOC_LOW_MEMORY)
+ PRODUCT_DISABLE_SCUDO := true
++
++# ART: the 4.4 kernel has no userfaultfd, so the CMC (uffd) GC cannot run.
++# Build the system artifacts for the concurrent-copying GC, otherwise
++# odrefresh rejects them and recompiles on the device (slow boots, missing
++# system_server odex).
++PRODUCT_ENABLE_UFFD_GC := false
+-- 
+2.53.0
+

@@ -1,0 +1,60 @@
+From 51f98a936cfd425a55bda20e1ffe9a0f8ab2d89b Mon Sep 17 00:00:00 2001
+From: Sheldon <sheldon@localhost>
+Date: Mon, 21 Dec 2026 14:44:41 +0100
+Subject: [PATCH 5/5] net: sysctl: provide no-op bpf_jit_kallsyms without eBPF
+ JIT
+
+ARM32 4.4 selects only HAVE_CBPF_JIT, so bpf_jit_kallsyms was not
+registered. Android 15 NetBpfLoad (NetBpfLoad.cpp:1607-1608 @ LineageOS
+lineage-22.2 42f77549) returns a fatal error when writing it fails on a
+kernel reporting >= 4.14, which this tree fakes (4.19.236). Expose a
+bounded 0/1 no-op knob: there are no JITed eBPF programs to export.
+
+Project Sheldon M1 (blocker B2).
+---
+ net/core/sysctl_net_core.c | 22 ++++++++++++++++++++++
+ 1 file changed, 22 insertions(+)
+
+diff --git a/net/core/sysctl_net_core.c b/net/core/sysctl_net_core.c
+index 895d8375..dbecd7c7 100644
+--- a/net/core/sysctl_net_core.c
++++ b/net/core/sysctl_net_core.c
+@@ -33,6 +33,10 @@ static long long_max __maybe_unused = LONG_MAX;
+ 
+ static int net_msg_warn;	/* Unused, but still a sysctl */
+ 
++#if defined(CONFIG_BPF_JIT) && !defined(CONFIG_HAVE_EBPF_JIT)
++static int bpf_jit_kallsyms_noop;	/* No eBPF JIT: no-op knob, see table */
++#endif
++
+ #ifdef CONFIG_RPS
+ static int rps_sock_flow_sysctl(struct ctl_table *table, int write,
+ 				void __user *buffer, size_t *lenp, loff_t *ppos)
+@@ -367,6 +371,24 @@ static struct ctl_table net_core_table[] = {
+ 		.mode		= 0600,
+ 		.proc_handler	= proc_dointvec,
+ 	},
++# else
++	{
++		/*
++		 * Project Sheldon: ARM32 Linux 4.4 only has the classic BPF JIT,
++		 * so no eBPF program is ever JITed and there is nothing to export
++		 * to kallsyms. Android 15 NetBpfLoad treats a missing
++		 * bpf_jit_kallsyms as fatal on kernels reporting >= 4.14 (this
++		 * tree fakes 4.19 to the BPF loaders), so accept the knob as a
++		 * documented no-op.
++		 */
++		.procname	= "bpf_jit_kallsyms",
++		.data		= &bpf_jit_kallsyms_noop,
++		.maxlen		= sizeof(int),
++		.mode		= 0600,
++		.proc_handler	= proc_dointvec_minmax,
++		.extra1		= &zero,
++		.extra2		= &one,
++	},
+ # endif
+ 	{
+ 		.procname	= "bpf_jit_limit",
+-- 
+2.53.0
+

@@ -1,0 +1,25 @@
+From 9fcf03b199985d250957a658196dc8b7429cf750 Mon Sep 17 00:00:00 2001
+From: Sheldon <sheldon@localhost>
+Date: Tue, 22 Dec 2026 18:55:21 +0100
+Subject: [PATCH] sheldon: set PRODUCT_CHARACTERISTICS to tv
+
+As on LOS 20; ro.build.characteristics was 'default'.
+---
+ device.mk | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/device.mk b/device.mk
+index 389d73e..e023745 100644
+--- a/device.mk
++++ b/device.mk
+@@ -11,6 +11,7 @@ $(call inherit-product, device/amazon/mt8695-common/mt8695.mk)
+ $(call inherit-product, frameworks/native/build/phone-xhdpi-1024-dalvik-heap.mk)
+ 
+ PRODUCT_AAPT_PREF_CONFIG := tvdpi
++PRODUCT_CHARACTERISTICS := tv
+ 
+ # Soong
+ PRODUCT_SOONG_NAMESPACES += \
+-- 
+2.53.0
+

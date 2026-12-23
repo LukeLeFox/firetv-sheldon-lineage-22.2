@@ -1,0 +1,25 @@
+# Known issues
+
+## Problems
+
+- **Wi-Fi driver panic, fix not proven.** When the access point rejected the first connection attempt, the kernel could panic about 40 seconds after boot. Seen twice. `patches/kernel/3-device/0008` makes the attempt fail instead. No panic since, but the situation has not come up again either.
+- **`wpa_supplicant` aborts when Wi-Fi is turned off or the device shuts down.** It is a prebuilt Amazon binary. It restarts, and no visible effect was found.
+- **Netflix and Disney+ refuse to play while root ADB is on.** Plain USB debugging is fine.
+- Prime Video may show occasional stutter.
+
+## Security trade-offs
+
+- SELinux is permissive: see [docs/SELINUX.md](docs/SELINUX.md).
+- `userdebug`, signed with the public test keys. **Anyone can sign an update that such a build accepts.** Root can be enabled through ADB. USB debugging is off by default.
+- The hardened allocator (Scudo) is replaced by jemalloc, because some old vendor libraries crash with it.
+- The 4.4 kernel reports itself as 4.19.236 to eBPF, because Android 15 refuses to start networking on older versions.
+- The `refcount_t` backport only makes newer code compile. It does not have the overflow protection of the real one.
+- The vendor files are from Fire OS 7 and no longer receive security updates.
+
+## Not tested
+
+- Fire TV Stick Lite (sheldon)
+- HDMI-CEC
+- Full-length films and days of uptime
+- Bluetooth devices other than the Amazon remote
+- A build from scratch with these instructions

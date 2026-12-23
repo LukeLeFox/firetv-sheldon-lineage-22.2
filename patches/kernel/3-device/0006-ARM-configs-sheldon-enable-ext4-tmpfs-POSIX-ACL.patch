@@ -1,0 +1,29 @@
+From 3beab8610a4d02be1f429992d8f35a7435468d67 Mon Sep 17 00:00:00 2001
+From: Sheldon <sheldon@localhost>
+Date: Tue, 22 Dec 2026 12:31:09 +0100
+Subject: [PATCH] ARM: configs: sheldon: enable ext4/tmpfs POSIX ACL
+
+Android 15 vold sets a default ACL on /data/media/<user>; without
+EXT4_FS_POSIX_ACL it fails with EOPNOTSUPP, prepareUserStorage throws,
+system_server destroys user 0 and reboots to recovery with
+--prompt_and_wipe_data.
+---
+ arch/arm/configs/amazon/sheldon.config | 5 +++++
+ 1 file changed, 5 insertions(+)
+
+diff --git a/arch/arm/configs/amazon/sheldon.config b/arch/arm/configs/amazon/sheldon.config
+index 547939e16e62..fc5da6e61350 100644
+--- a/arch/arm/configs/amazon/sheldon.config
++++ b/arch/arm/configs/amazon/sheldon.config
+@@ -13,3 +13,8 @@ CONFIG_MTK_DOVI_NO_SUPPORT=y
+ # Project Sheldon M2: memory cgroup (enabled on LOS 18.1; used by lmkd/ActivityManager without PSI)
+ CONFIG_MEMCG=y
+ CONFIG_MEMCG_SWAP=y
++
++# Android 11+ vold sets default ACLs on /data/media
++CONFIG_EXT4_FS_POSIX_ACL=y
++CONFIG_FS_POSIX_ACL=y
++CONFIG_TMPFS_POSIX_ACL=y
+-- 
+2.53.0
+

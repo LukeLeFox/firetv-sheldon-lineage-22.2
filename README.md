@@ -1,0 +1,48 @@
+# LineageOS 22.2 for Fire TV Stick 3rd Gen / Lite (sheldonp / sheldon)
+
+Sources for an unofficial, work-in-progress port of LineageOS 22.2 (Android 15) to the Amazon Fire TV Stick 3rd Gen and Lite (MediaTek MT8695).
+
+This repository holds patches, pinned manifests, build scripts and documentation. It contains **no ROM image and no proprietary files**.
+
+## Please read first
+
+- **Tested on one device only:** a Fire TV Stick 3rd Gen (**sheldonp**), at home, with one remote, one TV and one Wi-Fi network. **Never tested on the Lite (sheldon)**: the package accepts both models, which is not proof that it works on both.
+- **Built with AI assistance.** Claude Code (Anthropic) did much of the porting, debugging and documentation; the builds are flashed and tested by hand. No other developer has reviewed the code yet. Reviews are welcome.
+- **Development builds, not a daily driver:** `userdebug`, SELinux **permissive**, signed with the public AOSP test keys. Do not rely on them for security.
+- Unlocking and flashing can **permanently brick** the device. You do it at your own risk. **Never erase the preloader.**
+- Not affiliated with or endorsed by LineageOS, Amazon, MediaTek or Anthropic.
+
+## Status
+
+Tested on sheldonp, over several development builds. Not every item was repeated on the latest one.
+
+| Works | Notes |
+|---|---|
+| Boot, setup, Wi-Fi, audio | |
+| Amazon remote over Bluetooth | Pairing, and reconnection after a reboot |
+| Hardware video decoding | H.264 and VP9 at 1080p |
+| SmartTube, Netflix, Disney+, Prime Video | Short playback tests, with root ADB off |
+| TV standby and wake-up | |
+
+What does not work, or is unknown, is in [KNOWN_ISSUES.md](KNOWN_ISSUES.md).
+
+## Contents
+
+| Path | What it is |
+|---|---|
+| [BUILDING.md](BUILDING.md) | How to recreate the source tree and build it |
+| [KNOWN_ISSUES.md](KNOWN_ISSUES.md) | Known problems, trade-offs and untested areas |
+| [docs/SELINUX.md](docs/SELINUX.md) | State of the SELinux policy |
+| [CREDITS.md](CREDITS.md) | The work this port is based on |
+| `patches/` | One directory per project, in `git format-patch` format |
+| `manifests/` | Local manifest, and LineageOS 22.2 pinned by commit |
+| `apply-patches.sh`, `setup-kernel.sh` | Recreate the patched trees and check the result |
+| `docker/Containerfile` | Build environment |
+
+## Reporting problems
+
+Include the model (**sheldon** or **sheldonp**), the build, and what you were doing. Logs can contain MAC addresses, serial numbers, network names and accounts: **remove them before posting.**
+
+## Licences
+
+Each patch is under the licence of the project it applies to: GPL-2.0 for the kernel, Apache-2.0 for the LineageOS, AOSP and device trees, unless a file says otherwise. The scripts and documentation in this repository are under the [MIT licence](LICENSE).

@@ -1,0 +1,518 @@
+# Resolution of "git merge v4.4.302-cip116": see BUILDING.md.
+# Relative to our side of the merge, not to the conflict markers.
+diff --git a/arch/arm64/mm/proc.S b/arch/arm64/mm/proc.S
+index 30450d6168b6f50f55d84b5930603f62f3177336..f35d70999ffb05c2d96b42c3e07d2a99fc8897cd 100644
+--- a/arch/arm64/mm/proc.S
++++ b/arch/arm64/mm/proc.S
+@@ -151,33 +151,7 @@ ENTRY(cpu_do_switch_mm)
+ 	b	post_ttbr_update_workaround	// Back to C code...
+ ENDPROC(cpu_do_switch_mm)
+ 
+-	.pushsection ".idmap.text", "ax"
+-/*
+- * void idmap_cpu_replace_ttbr1(phys_addr_t new_pgd)
+- *
+- * This is the low-level counterpart to cpu_replace_ttbr1, and should not be
+- * called by anything else. It can only be executed from a TTBR0 mapping.
+- */
+-ENTRY(idmap_cpu_replace_ttbr1)
+-	mrs	x2, daif
+-	msr	daifset, #0xf
+-
+-	adrp	x1, empty_zero_page
+-	msr	ttbr1_el1, x1
+-	isb
+-
+-	tlbi	vmalle1
+-	dsb	nsh
+-	isb
+-
+-	msr	ttbr1_el1, x0
+-	isb
+-
+-	msr	daif, x2
+-
+-	ret
+-ENDPROC(idmap_cpu_replace_ttbr1)
+-	.popsection
++	.section ".text.init", "ax"
+ 
+ /*
+  *	__cpu_setup
+diff --git a/drivers/mmc/host/mtk-sd.c b/drivers/mmc/host/mtk-sd.c
+index 35a9e3f8ed4b014ab59d9f23080d51bda2102713..2403e07075947c9236fbed6b072234dfd27d7519 100755
+--- a/drivers/mmc/host/mtk-sd.c
++++ b/drivers/mmc/host/mtk-sd.c
+@@ -589,12 +589,20 @@ static void msdc_prepare_data(struct msdc_host *host, struct mmc_request *mrq)
+ 	struct mmc_data *data = mrq->data;
+ 
+ 	if (!(data->host_cookie & MSDC_PREPARE_FLAG)) {
+-		data->host_cookie |= MSDC_PREPARE_FLAG;
+ 		data->sg_count = dma_map_sg(host->dev, data->sg, data->sg_len,
+ 					    mmc_get_dma_dir(data));
++		/* Port of upstream 539d80575b81: flag only if actually mapped */
++		if (data->sg_count)
++			data->host_cookie |= MSDC_PREPARE_FLAG;
+ 	}
+ }
+ 
++/* Port of upstream f5de469990f1 */
++static bool msdc_data_prepared(struct mmc_data *data)
++{
++	return data->host_cookie & MSDC_PREPARE_FLAG;
++}
++
+ static void msdc_unprepare_data(struct msdc_host *host, struct mmc_request *mrq)
+ {
+ 	struct mmc_data *data = mrq->data;
+@@ -1081,8 +1089,22 @@ static void msdc_ops_request(struct mmc_host *mmc, struct mmc_request *mrq)
+ 	WARN_ON(host->mrq);
+ 	host->mrq = mrq;
+ 
+-	if (mrq->data)
++	if (mrq->data) {
+ 		msdc_prepare_data(host, mrq);
++		if (!msdc_data_prepared(mrq->data)) {
++			/*
++			 * Failed to prepare DMA area, fail fast before starting
++			 * any commands (upstream f5de469990f1), and reset
++			 * host->mrq so the next request is not rejected
++			 * (upstream "mtk-sd: reset host->mrq on prepare_data()
++			 * error").
++			 */
++			host->mrq = NULL;
++			mrq->cmd->error = -ENOSPC;
++			mmc_request_done(mmc, mrq);
++			return;
++		}
++	}
+ 
+ 	/* if SBC is required, we have HW option and SW option.
+ 	 * if HW option is enabled, and SBC does not have "special" flags,
+diff --git a/drivers/nfc/fdp/i2c.c b/drivers/nfc/fdp/i2c.c
+index adacef8bb283978e1e57679a056a9532a06d1828..17d81e2bdf665875f1d8cbc4feee914a94e650a7 100644
+--- a/drivers/nfc/fdp/i2c.c
++++ b/drivers/nfc/fdp/i2c.c
+@@ -177,19 +177,36 @@ static int fdp_nci_i2c_read(struct fdp_i2c_phy *phy, struct sk_buff **skb)
+ 		/* Packet that contains a length */
+ 		if (tmp[0] == 0 && tmp[1] == 0) {
+ 			phy->next_read_size = (tmp[2] << 8) + tmp[3] + 3;
++
+ 			/*
+-			 * Ensure next_read_size does not exceed sizeof(tmp)
+-			 * for reading that many bytes during next iteration
++			 * next_read_size is taken from the device and is used
++			 * as the i2c_master_recv() count for the next packet
++			 * and as the data skb size. A value above the receive
++			 * buffer overflows tmp[]; one below the minimum frame
++			 * size runs the header/LRC strip and the length-field
++			 * read past a short receive. Either way the packet is
++			 * corrupt: drop it and force resynchronization.
+ 			 */
+-			if (phy->next_read_size > FDP_NCI_I2C_MAX_PAYLOAD) {
++			if (phy->next_read_size < FDP_NCI_I2C_MIN_PAYLOAD ||
++			    phy->next_read_size > FDP_NCI_I2C_MAX_PAYLOAD) {
+ 				dev_dbg(&client->dev, "%s: corrupted packet\n",
+ 					__func__);
+-				phy->next_read_size = 5;
++				phy->next_read_size = FDP_NCI_I2C_MIN_PAYLOAD;
+ 				goto flush;
+ 			}
+ 		} else {
+ 			phy->next_read_size = FDP_NCI_I2C_MIN_PAYLOAD;
+ 
++			/*
++			 * Only one data packet is delivered per call; if the
++			 * device sends another, do not overwrite and leak the
++			 * skb allocated for the previous one.
++			 */
++			if (*skb) {
++				kfree_skb(*skb);
++				*skb = NULL;
++			}
++
+ 			*skb = alloc_skb(len, GFP_KERNEL);
+ 			if (*skb == NULL) {
+ 				r = -ENOMEM;
+diff --git a/drivers/usb/gadget/function/rndis.c b/drivers/usb/gadget/function/rndis.c
+index 8dbabbe99ea3971dce0aea91aa632bab7863ee8a..592f044ccd76d83485705887576d8f04c060c4df 100644
+--- a/drivers/usb/gadget/function/rndis.c
++++ b/drivers/usb/gadget/function/rndis.c
+@@ -606,6 +606,7 @@ static int rndis_init_response(struct rndis_params *params,
+ static int rndis_query_response(struct rndis_params *params,
+ 				rndis_query_msg_type *buf)
+ {
++	u32 BufLength, BufOffset;
+ 	rndis_query_cmplt_type *resp;
+ 	rndis_resp_t *r;
+ 
+@@ -613,6 +614,13 @@ static int rndis_query_response(struct rndis_params *params,
+ 	if (!params->dev)
+ 		return -ENOTSUPP;
+ 
++	BufLength = le32_to_cpu(buf->InformationBufferLength);
++	BufOffset = le32_to_cpu(buf->InformationBufferOffset);
++	if ((BufLength > RNDIS_MAX_TOTAL_SIZE) ||
++	    (BufOffset > RNDIS_MAX_TOTAL_SIZE) ||
++	    (BufOffset + 8 >= RNDIS_MAX_TOTAL_SIZE))
++		return -EINVAL;
++
+ 	/*
+ 	 * we need more memory:
+ 	 * gen_ndis_query_resp expects enough space for
+@@ -629,10 +637,8 @@ static int rndis_query_response(struct rndis_params *params,
+ 	resp->RequestID = buf->RequestID; /* Still LE in msg buffer */
+ 
+ 	if (gen_ndis_query_resp(params, le32_to_cpu(buf->OID),
+-			le32_to_cpu(buf->InformationBufferOffset)
+-					+ 8 + (u8 *)buf,
+-			le32_to_cpu(buf->InformationBufferLength),
+-			r)) {
++				BufOffset + 8 + (u8 *)buf,
++				BufLength, r)) {
+ 		/* OID not supported */
+ 		resp->Status = cpu_to_le32(RNDIS_STATUS_NOT_SUPPORTED);
+ 		resp->MessageLength = cpu_to_le32(sizeof *resp);
+diff --git a/fs/f2fs/inline.c b/fs/f2fs/inline.c
+index e862e00d25e724c9e8d4fc2159d24793d9b995ce..2e769e061ac5be7df30f0e9c5f14b822b188e5f6 100644
+--- a/fs/f2fs/inline.c
++++ b/fs/f2fs/inline.c
+@@ -450,9 +450,11 @@ static int f2fs_add_inline_entries(struct inode *dir, void *inline_dentry)
+ 
+ 		de = &d.dentry[bit_pos];
+ 
+-		if (unlikely(!de->name_len)) {
+-			bit_pos++;
+-			continue;
++		if (unlikely(le16_to_cpu(de->name_len) > F2FS_NAME_LEN ||
++			bit_pos + GET_DENTRY_SLOTS(le16_to_cpu(de->name_len)) >
++			d.max)) {
++			err = -EINVAL;
++			goto punch_dentry_pages;
+ 		}
+ 
+ 		new_name.name = d.filename[bit_pos];
+@@ -674,7 +676,7 @@ int f2fs_read_inline_dir(struct file *file, struct dir_context *ctx,
+ int f2fs_inline_data_fiemap(struct inode *inode,
+ 		struct fiemap_extent_info *fieinfo, __u64 start, __u64 len)
+ {
+-	__u64 byteaddr, ilen;
++	__u64 byteaddr = 0, ilen;
+ 	__u32 flags = FIEMAP_EXTENT_DATA_INLINE | FIEMAP_EXTENT_NOT_ALIGNED |
+ 		FIEMAP_EXTENT_LAST;
+ 	struct node_info ni;
+@@ -698,9 +700,14 @@ int f2fs_inline_data_fiemap(struct inode *inode,
+ 	ilen -= start;
+ 
+ 	get_node_info(F2FS_I_SB(inode), inode->i_ino, &ni);
+-	byteaddr = (__u64)ni.blk_addr << inode->i_sb->s_blocksize_bits;
+-	byteaddr += (char *)inline_data_addr(inode, ipage) -
+-					(char *)F2FS_INODE(ipage);
++	if (__is_valid_data_blkaddr(ni.blk_addr)) {
++		byteaddr = (__u64)ni.blk_addr << inode->i_sb->s_blocksize_bits;
++		byteaddr += (char *)inline_data_addr(ipage) -
++						(char *)F2FS_INODE(ipage);
++	} else {
++		f2fs_bug_on(F2FS_I_SB(inode), ni.blk_addr != NEW_ADDR);
++		flags |= FIEMAP_EXTENT_DELALLOC | FIEMAP_EXTENT_UNKNOWN;
++	}
+ 	err = fiemap_fill_next_extent(fieinfo, start, byteaddr, ilen, flags);
+ out:
+ 	f2fs_put_page(ipage, 1);
+diff --git a/fs/f2fs/super.c b/fs/f2fs/super.c
+index ebe4668c499799c795fc7bc055c765278764a73f..46a27cc3f1429c99acd51e8a22eec57352c54de4 100644
+--- a/fs/f2fs/super.c
++++ b/fs/f2fs/super.c
+@@ -2969,11 +2969,17 @@ try_onemore:
+ 	} else {
+ 		err = recover_fsync_data(sbi, true);
+ 
+-		if (!f2fs_readonly(sb) && err > 0) {
+-			err = -EINVAL;
+-			f2fs_msg(sb, KERN_ERR,
+-				"Need to recover fsync data");
+-			goto free_meta;
++		if (err > 0) {
++			if (!f2fs_readonly(sb)) {
++				f2fs_msg(sb, KERN_ERR,
++					"Need to recover fsync data");
++				err = -EINVAL;
++				goto free_kobj;
++			} else {
++				f2fs_msg(sb, KERN_INFO,
++					"drop all fsynced data");
++				err = 0;
++			}
+ 		}
+ 	}
+ skip_recovery:
+diff --git a/fs/gfs2/glops.c b/fs/gfs2/glops.c
+index 9da9927d83c60b90cf5f6c7d09850e3af89ca7f5..3225b6527fd7d3b9aff9c911352bdef26264ce3b 100644
+--- a/fs/gfs2/glops.c
++++ b/fs/gfs2/glops.c
+@@ -13,7 +13,7 @@
+ #include <linux/gfs2_ondisk.h>
+ #include <linux/bio.h>
+ #include <linux/posix_acl.h>
+-#include <linux/security.h>
++#include <linux/log2.h>
+ 
+ #include "gfs2.h"
+ #include "incore.h"
+@@ -375,6 +375,9 @@ static int gfs2_dinode_in(struct gfs2_inode *ip, const void *buf)
+ 	depth = be16_to_cpu(str->di_depth);
+ 	if (unlikely(depth > GFS2_DIR_MAX_DEPTH))
+ 		goto corrupt;
++	if ((ip->i_diskflags & GFS2_DIF_EXHASH) &&
++	    depth < ilog2(sdp->sd_hash_ptrs))
++		goto corrupt;
+ 	ip->i_depth = (u8)depth;
+ 	ip->i_entries = be32_to_cpu(str->di_entries);
+ 
+diff --git a/include/linux/skbuff.h b/include/linux/skbuff.h
+index 6638ac301d749a65b14212737b1415442186163a..195b04730fb194b924f06e2de8f76b521e47fd4b 100644
+--- a/include/linux/skbuff.h
++++ b/include/linux/skbuff.h
+@@ -1874,6 +1874,8 @@ static inline unsigned char *skb_pull_inline(struct sk_buff *skb, unsigned int l
+ 	return unlikely(len > skb->len) ? NULL : __skb_pull(skb, len);
+ }
+ 
++void *skb_pull_data(struct sk_buff *skb, size_t len);
++
+ unsigned char *__pskb_pull_tail(struct sk_buff *skb, int delta);
+ 
+ static inline unsigned char *__pskb_pull(struct sk_buff *skb, unsigned int len)
+@@ -2069,6 +2071,29 @@ static inline void skb_reset_transport_header(struct sk_buff *skb)
+ 	skb->transport_header = skb->data - skb->head;
+ }
+ 
++/**
++ * skb_reset_transport_header_careful - conditionally reset transport header
++ * @skb: buffer to alter
++ *
++ * Hardened version of skb_reset_transport_header().
++ *
++ * Returns: true if the operation was a success.
++ */
++static inline bool __must_check
++skb_reset_transport_header_careful(struct sk_buff *skb)
++{
++	long offset = skb->data - skb->head;
++
++	if (unlikely(offset != (typeof(skb->transport_header))offset))
++		return false;
++
++	if (unlikely(offset == (typeof(skb->transport_header))~0U))
++		return false;
++
++	skb->transport_header = offset;
++	return true;
++}
++
+ static inline void skb_set_transport_header(struct sk_buff *skb,
+ 					    const int offset)
+ {
+@@ -2549,7 +2574,13 @@ static inline void *skb_frag_address(const skb_frag_t *frag)
+  */
+ static inline void *skb_frag_address_safe(const skb_frag_t *frag)
+ {
+-	void *ptr = page_address(skb_frag_page(frag));
++	struct page *page = skb_frag_page(frag);
++	void *ptr;
++
++	if (!page)
++		return NULL;
++
++	ptr = page_address(page);
+ 	if (unlikely(!ptr))
+ 		return NULL;
+ 
+@@ -3051,6 +3082,18 @@ skb_header_pointer(const struct sk_buff *skb, int offset, int len, void *buffer)
+ 				    skb_headlen(skb), buffer);
+ }
+ 
++/* Variant of skb_header_pointer() where @offset is user-controlled
++ * and potentially negative.
++ */
++static inline void * __must_check
++skb_header_pointer_careful(const struct sk_buff *skb, int offset,
++			   int len, void *buffer)
++{
++	if (unlikely(offset < 0 && -offset > skb_headroom(skb)))
++		return NULL;
++	return skb_header_pointer(skb, offset, len, buffer);
++}
++
+ /**
+  *	skb_needs_linearize - check if we need to linearize a given skb
+  *			      depending on the given device features.
+@@ -3677,12 +3720,10 @@ static inline bool skb_is_gso(const struct sk_buff *skb)
+ 	return skb_shinfo(skb)->gso_size;
+ }
+ 
+-/* Note: Should be called only if skb_is_gso(skb) is true */
+-static inline bool skb_is_gso_v6(const struct sk_buff *skb)
+-{
+-	return skb_shinfo(skb)->gso_type & SKB_GSO_TCPV6;
+-}
+-
++/* An skb carrying GSO state is not a legitimate IP fragment; clearing the
++ * state keeps it from leaking into the reassembled skb, whose head keeps the
++ * first fragment's shinfo and whose frag_list is not GRO-shaped.
++ */
+ static inline void skb_gso_reset(struct sk_buff *skb)
+ {
+ 	skb_shinfo(skb)->gso_size = 0;
+@@ -3690,6 +3731,12 @@ static inline void skb_gso_reset(struct sk_buff *skb)
+ 	skb_shinfo(skb)->gso_type = 0;
+ }
+ 
++/* Note: Should be called only if skb_is_gso(skb) is true */
++static inline bool skb_is_gso_v6(const struct sk_buff *skb)
++{
++	return skb_shinfo(skb)->gso_type & SKB_GSO_TCPV6;
++}
++
+ void __skb_warn_lro_forwarding(const struct sk_buff *skb);
+ 
+ static inline bool skb_warn_if_lro(const struct sk_buff *skb)
+diff --git a/include/net/cls_cgroup.h b/include/net/cls_cgroup.h
+index c0a92e2c286d6cc0942591dfc02d9b485ae6810e..eb84f653e906e4d96c589c7bc1016d4e13ad7233 100644
+--- a/include/net/cls_cgroup.h
++++ b/include/net/cls_cgroup.h
+@@ -62,7 +62,7 @@ static inline u32 task_get_classid(const struct sk_buff *skb)
+ 	 * calls by looking at the number of nested bh disable calls because
+ 	 * softirqs always disables bh.
+ 	 */
+-	if (in_serving_softirq()) {
++	if (softirq_count()) {
+ 		/* If there is an sock_cgroup_classid we'll use that. */
+ 		if (!skb->sk)
+ 			return 0;
+diff --git a/include/net/sock.h b/include/net/sock.h
+index 9219aeba6cd043f0b452e85306ab5b844d29d604..4584cdc95c984e992f41ab1ffce79911a885eb36 100644
+--- a/include/net/sock.h
++++ b/include/net/sock.h
+@@ -319,7 +319,9 @@ struct cg_proto;
+   *	@sk_backlog_rcv: callback to process the backlog
+   *	@sk_destruct: called at sock freeing time, i.e. when all refcnt == 0
+   *	@sk_reuseport_cb: reuseport group container
+- */
++  *	@sk_owner: reference to the real owner of the socket that calls
++  *		   sock_lock_init_class_and_name().
++  */
+ struct sock {
+ 	/*
+ 	 * Now struct inet_timewait_sock also uses sock_common, so please just
+@@ -482,6 +484,10 @@ struct sock {
+ 	void                    (*sk_destruct)(struct sock *sk);
+ 	struct rcu_head		sk_rcu;
+ 	struct sock_reuseport __rcu	*sk_reuseport_cb;
++
++#if IS_ENABLED(CONFIG_PROVE_LOCKING) && IS_ENABLED(CONFIG_MODULES)
++	struct module		*sk_owner;
++#endif
+ };
+ 
+ #define __sk_user_data(sk) ((*((void __rcu **)&(sk)->sk_user_data)))
+@@ -1511,6 +1517,35 @@ static inline void sock_release_ownership(struct sock *sk)
+ 	sk->sk_lock.owned = 0;
+ }
+ 
++#if IS_ENABLED(CONFIG_PROVE_LOCKING) && IS_ENABLED(CONFIG_MODULES)
++static inline void sk_owner_set(struct sock *sk, struct module *owner)
++{
++	__module_get(owner);
++	sk->sk_owner = owner;
++}
++
++static inline void sk_owner_clear(struct sock *sk)
++{
++	sk->sk_owner = NULL;
++}
++
++static inline void sk_owner_put(struct sock *sk)
++{
++	module_put(sk->sk_owner);
++}
++#else
++static inline void sk_owner_set(struct sock *sk, struct module *owner)
++{
++}
++
++static inline void sk_owner_clear(struct sock *sk)
++{
++}
++
++static inline void sk_owner_put(struct sock *sk)
++{
++}
++#endif
+ /*
+  * Macro so as to not evaluate some arguments when
+  * lockdep is not enabled.
+@@ -1520,13 +1555,14 @@ static inline void sock_release_ownership(struct sock *sk)
+  */
+ #define sock_lock_init_class_and_name(sk, sname, skey, name, key)	\
+ do {									\
++	sk_owner_set(sk, THIS_MODULE);					\
+ 	sk->sk_lock.owned = 0;						\
+ 	init_waitqueue_head(&sk->sk_lock.wq);				\
+ 	spin_lock_init(&(sk)->sk_lock.slock);				\
+ 	debug_check_no_locks_freed((void *)&(sk)->sk_lock,		\
+-			sizeof((sk)->sk_lock));				\
++				   sizeof((sk)->sk_lock));		\
+ 	lockdep_set_class_and_name(&(sk)->sk_lock.slock,		\
+-				(skey), (sname));				\
++				   (skey), (sname));			\
+ 	lockdep_init_map(&(sk)->sk_lock.dep_map, (name), (key), 0);	\
+ } while (0)
+ 
+diff --git a/net/ipv4/af_inet.c b/net/ipv4/af_inet.c
+index 5c51019d8484e11a47e052593acad72e4cdf2538..47fc555ef93e8b55099c38dcb9b05ad4d3ba26aa 100644
+--- a/net/ipv4/af_inet.c
++++ b/net/ipv4/af_inet.c
+@@ -167,7 +167,9 @@ void inet_sock_destruct(struct sock *sk)
+ 	WARN_ON(sk->sk_wmem_queued);
+ 	WARN_ON(sk->sk_forward_alloc);
+ 
+-	kfree(rcu_dereference_protected(inet->inet_opt, 1));
++	if (inet->inet_opt)
++		kfree_rcu(rcu_dereference_protected(inet->inet_opt, 1), rcu);
++
+ 	dst_release(rcu_dereference_check(sk->sk_dst_cache, 1));
+ 	dst_release(rcu_dereference_protected(sk->sk_rx_dst, 1));
+ 	sk_refcnt_debug_dec(sk);
+@@ -394,24 +396,24 @@ lookup_protocol:
+ 
+ 	if (sk->sk_prot->init) {
+ 		err = sk->sk_prot->init(sk);
+-		if (err) {
+-			sk_common_release(sk);
+-			goto out;
+-		}
++		if (err)
++			goto out_sk_release;
+ 	}
+ 
+ 	if (!kern) {
+ 		err = BPF_CGROUP_RUN_PROG_INET_SOCK(sk);
+-		if (err) {
+-			sk_common_release(sk);
+-			goto out;
+-		}
++		if (err)
++			goto out_sk_release;
+ 	}
+ out:
+ 	return err;
+ out_rcu_unlock:
+ 	rcu_read_unlock();
+ 	goto out;
++out_sk_release:
++	sk_common_release(sk);
++	sock->sk = NULL;
++	goto out;
+ }
+ 
+ 

@@ -1,0 +1,26 @@
+From 1ffdb5484076e88c9a9d6d95763bc663405a4155 Mon Sep 17 00:00:00 2001
+From: Sheldon <sheldon@localhost>
+Date: Tue, 22 Dec 2026 17:29:15 +0100
+Subject: [PATCH] mt8695-common: drop debug.stagefright.ccodec=0
+
+On Android 15 it hides every Codec2 software codec (e.g. c2.android.aac.decoder)
+and there are no OMX.google fallbacks, so AAC/Opus playback fails.
+---
+ vendor.prop | 1 -
+ 1 file changed, 1 deletion(-)
+
+diff --git a/vendor.prop b/vendor.prop
+index 737f20b..e9cf318 100644
+--- a/vendor.prop
++++ b/vendor.prop
+@@ -81,7 +81,6 @@ debug.sf.late.sf.duration=27600000
+ debug.sf.layer_caching_active_layer_timeout_ms=1000
+ debug.sf.predict_hwc_composition_strategy=0
+ debug.sf.use_phase_offsets_as_durations=1
+-debug.stagefright.ccodec=0
+ media.stagefright.thumbnail.prefer_hw_codecs=true
+ persist.wifi.rssi.thresholds=-85,-80,-73,-69
+ ro.amazon.sys.fbs-size=1920x1080
+-- 
+2.53.0
+

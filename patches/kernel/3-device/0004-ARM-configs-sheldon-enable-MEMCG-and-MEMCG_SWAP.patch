@@ -1,0 +1,29 @@
+From fc1f1f0fe5fbdf1907d79153dd990d5611025e75 Mon Sep 17 00:00:00 2001
+From: Sheldon <sheldon@localhost>
+Date: Mon, 21 Dec 2026 16:54:08 +0100
+Subject: [PATCH 4/4] ARM: configs: sheldon: enable MEMCG and MEMCG_SWAP
+
+Memory cgroups were enabled on the LOS 18.1 kernel (4.4.162) but disabled
+in mt8695_defconfig on lineage-20 / lineage-22.1/cip. Without PSI, lmkd and
+the framework benefit from memcg accounting on this 1 GB device.
+
+Project Sheldon M2.
+---
+ arch/arm/configs/amazon/sheldon.config | 4 ++++
+ 1 file changed, 4 insertions(+)
+
+diff --git a/arch/arm/configs/amazon/sheldon.config b/arch/arm/configs/amazon/sheldon.config
+index 92f6885d3d71..547939e16e62 100644
+--- a/arch/arm/configs/amazon/sheldon.config
++++ b/arch/arm/configs/amazon/sheldon.config
+@@ -9,3 +9,7 @@ CONFIG_BUILD_ARM_APPENDED_DTB_IMAGE_NAMES="sheldon"
+ CONFIG_MTK_NO_4K_SUPPORT=y
+ CONFIG_MTK_NO_DOVI_SUPPORT=y
+ CONFIG_MTK_DOVI_NO_SUPPORT=y
++
++# Project Sheldon M2: memory cgroup (enabled on LOS 18.1; used by lmkd/ActivityManager without PSI)
++CONFIG_MEMCG=y
++CONFIG_MEMCG_SWAP=y
+-- 
+2.53.0
+

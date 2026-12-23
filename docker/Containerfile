@@ -1,0 +1,19 @@
+# Build environment for LineageOS 22.2 (packages from the LineageOS build guide, plus repo).
+FROM docker.io/library/ubuntu@sha256:9040fa528ca1bf83869d9572c53fa2047335e980ac5606774b369d3363d97591
+
+ENV DEBIAN_FRONTEND=noninteractive LANG=C.UTF-8 LC_ALL=C.UTF-8
+
+# Packages
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      bc bison build-essential ca-certificates ccache curl flex g++-multilib gcc-multilib \
+      git git-lfs gnupg gperf imagemagick lib32ncurses5-dev lib32readline-dev lib32z1-dev \
+      libelf-dev liblz4-tool libncurses5 libncurses5-dev libsdl1.2-dev libssl-dev \
+      libxml2 libxml2-utils lzop pngcrush rsync schedtool squashfs-tools xsltproc zip unzip \
+      zlib1g-dev python3 python-is-python3 repo cpio kmod file procps \
+    && rm -rf /var/lib/apt/lists/*
+
+# Unprivileged user with the host UID (podman --userns=keep-id)
+RUN useradd -m -u 1000 -s /bin/bash builder
+USER builder
+WORKDIR /src
+ENV USE_CCACHE=1 CCACHE_EXEC=/usr/bin/ccache CCACHE_DIR=/ccache

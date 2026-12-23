@@ -1,0 +1,101 @@
+From 3516e42190d5aab905535fbb324e7ee1166267d2 Mon Sep 17 00:00:00 2001
+From: Sheldon <sheldon@localhost>
+Date: Tue, 22 Dec 2026 12:23:35 +0100
+Subject: [PATCH] audio: default: let devices mark a pre-P struct
+ audio_stream_in
+
+The Fire TV Stick (sheldon) legacy audio HAL reports a device API that
+does not match its struct audio_stream_in: the Android 9 fields
+(get_active_microphones, microphone direction/field dimension,
+update_sink_metadata) are missing, and StreamIn::updateSinkMetadata
+jumped to a garbage pointer on every input stream open.
+
+Add ro.vendor.audio.legacy_stream_in_o: when true, treat those fields as
+absent. Default false, no change for other devices.
+
+Change-Id: I75ab53b168d2cf0d50d8bfd31bbdf0fe15ec52b8
+---
+ audio/core/all-versions/default/StreamIn.cpp | 28 +++++++++++++++-----
+ 1 file changed, 22 insertions(+), 6 deletions(-)
+
+diff --git a/audio/core/all-versions/default/StreamIn.cpp b/audio/core/all-versions/default/StreamIn.cpp
+index 2bea425..f5a999e 100644
+--- a/audio/core/all-versions/default/StreamIn.cpp
++++ b/audio/core/all-versions/default/StreamIn.cpp
+@@ -31,6 +31,22 @@
+ #include <cmath>
+ #include <memory>
+ 
++#include <android-base/properties.h>
++
++/*
++ * Project Sheldon: some vendor legacy HALs (Fire TV Stick sheldon, FireOS 7)
++ * ship a struct audio_stream_in that ends at get_mmap_position, without the
++ * Android 9+ fields. Reading them yields garbage function pointers
++ * (SIGSEGV in StreamIn::updateSinkMetadata). The device opts out with
++ * ro.vendor.audio.legacy_stream_in_o=true; default behaviour is unchanged.
++ */
++static bool sheldonLegacyStreamIn() {
++    static const bool legacy =
++            android::base::GetBoolProperty("ro.vendor.audio.legacy_stream_in_o", false);
++    return legacy;
++}
++#define HAL_IN_HAS_P_FIELDS (!sheldonLegacyStreamIn())
++
+ namespace android {
+ namespace hardware {
+ namespace audio {
+@@ -529,7 +545,7 @@ Result StreamIn::doUpdateSinkMetadataV7(const SinkMetadata& sinkMetadata) {
+ 
+ #if MAJOR_VERSION <= 6
+ Return<void> StreamIn::updateSinkMetadata(const SinkMetadata& sinkMetadata) {
+-    if (mStream->update_sink_metadata == nullptr) {
++    if ((!HAL_IN_HAS_P_FIELDS || mStream->update_sink_metadata == nullptr)) {
+         return Void();  // not supported by the HAL
+     }
+     (void)doUpdateSinkMetadata(sinkMetadata);
+@@ -538,12 +554,12 @@ Return<void> StreamIn::updateSinkMetadata(const SinkMetadata& sinkMetadata) {
+ #elif MAJOR_VERSION >= 7
+ Return<Result> StreamIn::updateSinkMetadata(const SinkMetadata& sinkMetadata) {
+     if (mDevice->version() < AUDIO_DEVICE_API_VERSION_3_2) {
+-        if (mStream->update_sink_metadata == nullptr) {
++        if ((!HAL_IN_HAS_P_FIELDS || mStream->update_sink_metadata == nullptr)) {
+             return Result::NOT_SUPPORTED;
+         }
+         return doUpdateSinkMetadata(sinkMetadata);
+     } else {
+-        if (mStream->update_sink_metadata_v7 == nullptr) {
++        if ((!HAL_IN_HAS_P_FIELDS || mStream->update_sink_metadata_v7 == nullptr)) {
+             return Result::NOT_SUPPORTED;
+         }
+         return doUpdateSinkMetadataV7(sinkMetadata);
+@@ -557,7 +573,7 @@ Return<void> StreamIn::getActiveMicrophones(getActiveMicrophones_cb _hidl_cb) {
+     audio_microphone_characteristic_t mic_array[AUDIO_MICROPHONE_MAX_COUNT];
+ 
+     hidl_vec<MicrophoneInfo> microphones;
+-    if (mStream->get_active_microphones != NULL &&
++    if ((HAL_IN_HAS_P_FIELDS && mStream->get_active_microphones != NULL) &&
+         mStream->get_active_microphones(mStream, &mic_array[0], &actual_mics) == 0) {
+         microphones.resize(actual_mics);
+         for (size_t i = 0; i < actual_mics; ++i) {
+@@ -573,7 +589,7 @@ Return<void> StreamIn::getActiveMicrophones(getActiveMicrophones_cb _hidl_cb) {
+ 
+ #if MAJOR_VERSION >= 5
+ Return<Result> StreamIn::setMicrophoneDirection(MicrophoneDirection direction) {
+-    if (mStream->set_microphone_direction == nullptr) {
++    if ((!HAL_IN_HAS_P_FIELDS || mStream->set_microphone_direction == nullptr)) {
+         return Result::NOT_SUPPORTED;
+     }
+     if (!common::utils::isValidHidlEnum(direction)) {
+@@ -587,7 +603,7 @@ Return<Result> StreamIn::setMicrophoneDirection(MicrophoneDirection direction) {
+ }
+ 
+ Return<Result> StreamIn::setMicrophoneFieldDimension(float zoom) {
+-    if (mStream->set_microphone_field_dimension == nullptr) {
++    if ((!HAL_IN_HAS_P_FIELDS || mStream->set_microphone_field_dimension == nullptr)) {
+         return Result::NOT_SUPPORTED;
+     }
+     if (std::isnan(zoom) || zoom < -1 || zoom > 1) {
+-- 
+2.53.0
+

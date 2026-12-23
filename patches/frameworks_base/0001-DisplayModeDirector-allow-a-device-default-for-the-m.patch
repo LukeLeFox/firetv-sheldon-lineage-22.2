@@ -1,0 +1,44 @@
+From 5d5d6c7131b3f8ce8f106f967ba6eb6953db72c2 Mon Sep 17 00:00:00 2001
+From: Sheldon <sheldon@localhost>
+Date: Tue, 22 Dec 2026 18:07:28 +0100
+Subject: [PATCH] DisplayModeDirector: allow a device default for the mode
+ switching type
+
+ro.display.default_mode_switching_type overrides the built-in
+SWITCHING_TYPE_WITHIN_GROUPS default; the MATCH_CONTENT_FRAME_RATE setting
+still wins once the user changes it.
+
+Change-Id: I8ce8d517815c4c4e92711f6dbf54cc36695d4d5b
+---
+ .../android/server/display/mode/DisplayModeDirector.java  | 8 +++++++-
+ 1 file changed, 7 insertions(+), 1 deletion(-)
+
+diff --git a/services/core/java/com/android/server/display/mode/DisplayModeDirector.java b/services/core/java/com/android/server/display/mode/DisplayModeDirector.java
+index 8423e1911..be389ef25 100644
+--- a/services/core/java/com/android/server/display/mode/DisplayModeDirector.java
++++ b/services/core/java/com/android/server/display/mode/DisplayModeDirector.java
+@@ -45,6 +45,7 @@ import android.os.IBinder;
+ import android.os.IThermalEventListener;
+ import android.os.IThermalService;
+ import android.os.Looper;
++import android.os.SystemProperties;
+ import android.os.Message;
+ import android.os.PowerManager;
+ import android.os.RemoteException;
+@@ -175,7 +176,12 @@ public class DisplayModeDirector {
+      * The allowed refresh rate switching type. This is used by SurfaceFlinger.
+      */
+     @DisplayManager.SwitchingType
+-    private int mModeSwitchingType = DisplayManager.SWITCHING_TYPE_WITHIN_GROUPS;
++    // Devices whose HWC reports every HDMI refresh rate in one config group
++    // (e.g. MT8695 TV sticks) can default to SWITCHING_TYPE_NONE: on HDMI a
++    // refresh-rate change is never seamless and makes the sink resync.
++    private int mModeSwitchingType = SystemProperties.getInt(
++            "ro.display.default_mode_switching_type",
++            DisplayManager.SWITCHING_TYPE_WITHIN_GROUPS);
+ 
+     /**
+      * Whether resolution range voting feature is enabled.
+-- 
+2.53.0
+

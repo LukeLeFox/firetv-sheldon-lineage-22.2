@@ -1,0 +1,346 @@
+From 495abdd59acce4b885fb9710182cb045a31589a6 Mon Sep 17 00:00:00 2001
+From: Sheldon <sheldon@localhost>
+Date: Tue, 22 Dec 2026 17:54:50 +0100
+Subject: [PATCH] mediatek: videocodec, vq: sync with the amazon-oss lineage-20
+ drop
+
+The vendor MTK OMX blobs expect the newer VAL_DRIVER_TYPE enum (without
+Sorenson/Xvid/DivX entries): with the 7.2.7.3 headers HEVC/VP9 lock requests
+hit 'Unknown instance' (-EFAULT) and decoding fails. Also picks up the
+freed-handle checks and LAT power-off fix from the newer drop.
+---
+ .../videocodec/include/val_types_private.h    |  4 --
+ .../videocodec/include/val_types_public.h     |  4 --
+ .../mt8695/videocodec_kernel_driver.c         | 57 ++++++++++++++++---
+ .../mediatek/videocodec/videocodec_kernel.c   |  7 +++
+ .../misc/mediatek/vq/mt8695/mtk_vq_debug.c    | 31 ----------
+ drivers/misc/mediatek/vq/mt8695/mtk_vq_mgr.c  |  2 -
+ drivers/misc/mediatek/vq/mt8695/vq_ion.c      |  2 -
+ 7 files changed, 57 insertions(+), 50 deletions(-)
+
+diff --git a/drivers/misc/mediatek/videocodec/include/val_types_private.h b/drivers/misc/mediatek/videocodec/include/val_types_private.h
+index affc980f09d2..0b115a631cc1 100644
+--- a/drivers/misc/mediatek/videocodec/include/val_types_private.h
++++ b/drivers/misc/mediatek/videocodec/include/val_types_private.h
+@@ -54,18 +54,14 @@ typedef enum _VAL_CODEC_TYPE_T {
+ 	VAL_CODEC_TYPE_H263_DEC,                    /* /< H.263 decoder */
+ 	VAL_CODEC_TYPE_H264_ENC,                    /* /< H.264 encoder */
+ 	VAL_CODEC_TYPE_H264_DEC,                    /* /< H.264 decoder */
+-	VAL_CODEC_TYPE_SORENSON_SPARK_DEC,          /* /< Sorenson Spark decoder */
+ 	VAL_CODEC_TYPE_VC1_SP_DEC,                  /* /< VC-1 simple profile decoder */
+ 	VAL_CODEC_TYPE_RV9_DEC,                     /* /< RV9 decoder */
+ 	VAL_CODEC_TYPE_MP1_MP2_DEC,                 /* /< MPEG1/2 decoder */
+-	VAL_CODEC_TYPE_XVID_DEC,                    /* /< Xvid decoder */
+-	VAL_CODEC_TYPE_DIVX4_DIVX5_DEC,             /* /< Divx4/5 decoder */
+ 	VAL_CODEC_TYPE_VC1_MP_WMV9_DEC,             /* /< VC-1 main profile (WMV9) decoder */
+ 	VAL_CODEC_TYPE_RV8_DEC,                     /* /< RV8 decoder */
+ 	VAL_CODEC_TYPE_WMV7_DEC,                    /* /< WMV7 decoder */
+ 	VAL_CODEC_TYPE_WMV8_DEC,                    /* /< WMV8 decoder */
+ 	VAL_CODEC_TYPE_AVS_DEC,                     /* /< AVS decoder */
+-	VAL_CODEC_TYPE_DIVX_3_11_DEC,               /* /< Divx3.11 decoder */
+ 	VAL_CODEC_TYPE_H264_DEC_MAIN,               /* /< H.264 main profile decoder (due to different packet) == 20 */
+ 	VAL_CODEC_TYPE_MAX = 0xFFFFFFFF             /* /< Max driver type */
+ } VAL_CODEC_TYPE_T;
+diff --git a/drivers/misc/mediatek/videocodec/include/val_types_public.h b/drivers/misc/mediatek/videocodec/include/val_types_public.h
+index 53e1a6a09ab8..213611b32227 100644
+--- a/drivers/misc/mediatek/videocodec/include/val_types_public.h
++++ b/drivers/misc/mediatek/videocodec/include/val_types_public.h
+@@ -145,18 +145,14 @@ typedef enum _VAL_DRIVER_TYPE_T {
+ 	VAL_DRIVER_TYPE_H263_DEC,                   /* /< H.263 decoder */
+ 	VAL_DRIVER_TYPE_H264_ENC,                   /* /< H.264 encoder */
+ 	VAL_DRIVER_TYPE_H264_DEC,                   /* /< H.264 decoder */
+-	VAL_DRIVER_TYPE_SORENSON_SPARK_DEC,         /* /< Sorenson Spark decoder */
+ 	VAL_DRIVER_TYPE_VC1_SP_DEC,                 /* /< VC-1 simple profile decoder */
+ 	VAL_DRIVER_TYPE_RV9_DEC,                    /* /< RV9 decoder */
+ 	VAL_DRIVER_TYPE_MP1_MP2_DEC,                /* /< MPEG1/2 decoder */
+-	VAL_DRIVER_TYPE_XVID_DEC,                   /* /< Xvid decoder */
+-	VAL_DRIVER_TYPE_DIVX4_DIVX5_DEC,            /* /< Divx4/5 decoder */
+ 	VAL_DRIVER_TYPE_VC1_MP_WMV9_DEC,            /* /< VC-1 main profile (WMV9) decoder */
+ 	VAL_DRIVER_TYPE_RV8_DEC,                    /* /< RV8 decoder */
+ 	VAL_DRIVER_TYPE_WMV7_DEC,                   /* /< WMV7 decoder */
+ 	VAL_DRIVER_TYPE_WMV8_DEC,                   /* /< WMV8 decoder */
+ 	VAL_DRIVER_TYPE_AVS_DEC,                    /* /< AVS decoder */
+-	VAL_DRIVER_TYPE_DIVX_3_11_DEC,              /* /< Divx3.11 decoder */
+ 	VAL_DRIVER_TYPE_H264_DEC_MAIN,              /* /< H.264 main profile decoder (due to different packet) == 20 */
+ 	/* /< H.264 main profile decoder for CABAC type but packet is the same, just for reload. */
+ 	VAL_DRIVER_TYPE_H264_DEC_MAIN_CABAC,
+diff --git a/drivers/misc/mediatek/videocodec/mt8695/videocodec_kernel_driver.c b/drivers/misc/mediatek/videocodec/mt8695/videocodec_kernel_driver.c
+index 3452ae210ed1..bc2fc4731434 100644
+--- a/drivers/misc/mediatek/videocodec/mt8695/videocodec_kernel_driver.c
++++ b/drivers/misc/mediatek/videocodec/mt8695/videocodec_kernel_driver.c
+@@ -542,6 +542,8 @@ static long vcodec_lockhw(unsigned long arg)
+ #if VDEC_CLOSE_DEBUG_CODE
+ 	VAL_ULONG_T ulFlagsLockHW;
+ #endif
++	VAL_ULONG_T handle_id = 0;
++
+ 	MODULE_MFV_LOGD("VCODEC_LOCKHW + tid = %d\n", current->pid);
+ 
+ 	user_data_addr = (VAL_UINT8_T *) arg;
+@@ -618,8 +620,14 @@ static long vcodec_lockhw(unsigned long arg)
+ 			mutex_lock(&VdecHWLock);
+ 			if (grVcodecDecHWLock.pvHandle == 0) {	/* No one holds dec hw lock now */
+ 				gu4VdecLockThreadId = current->pid;
++				handle_id = pmem_user_v2p_video((VAL_ULONG_T)rHWLock.pvHandle);
++				if (handle_id == 0) {
++				MODULE_MFV_LOGE("[error] handle is freed at %d\n", __LINE__);
++					mutex_unlock(&VdecHWLock);
++					return -1;
++				}
+ 				grVcodecDecHWLock.pvHandle =
+-				(VAL_VOID_T *) pmem_user_v2p_video((VAL_ULONG_T)rHWLock.pvHandle);
++				(VAL_VOID_T *)handle_id;
+ 
+ 				grVcodecDecHWLock.eDriverType = rHWLock.eDriverType;
+ 				eVideoGetTimeOfDay(&grVcodecDecHWLock.rLockedTime, sizeof(VAL_TIME_T));
+@@ -701,6 +709,7 @@ static long vcodec_lat_lockhw(unsigned long arg)
+ #if VDEC_CLOSE_DEBUG_CODE
+ 	VAL_ULONG_T ulFlagsLockHW;
+ #endif
++	VAL_ULONG_T handle_id = 0;
+ 	MODULE_MFV_LOGD("VCODEC_LAT_LOCKHW + tid = %d\n", current->pid);
+ 
+ 	user_data_addr = (VAL_UINT8_T *) arg;
+@@ -773,8 +782,14 @@ static long vcodec_lat_lockhw(unsigned long arg)
+ 			mutex_lock(&VdecHWLatLock);
+ 			if (grVcodecDecHWLaxLock.pvHandle == 0) {	/* No one holds dec hw lock now */
+ 				gu4VdecLockThreadId = current->pid;
++				handle_id = pmem_user_v2p_video((VAL_ULONG_T)rHWLock.pvHandle);
++				if (handle_id == 0) {
++					MODULE_MFV_LOGE("[error] handle is freed at %d\n", __LINE__);
++					mutex_unlock(&VdecHWLatLock);
++					return -1;
++				}
+ 				grVcodecDecHWLaxLock.pvHandle =
+-				(VAL_VOID_T *) pmem_user_v2p_video((VAL_ULONG_T)rHWLock.pvHandle);
++				(VAL_VOID_T *)handle_id;
+ 
+ 				grVcodecDecHWLaxLock.eDriverType = rHWLock.eDriverType;
+ 				eVideoGetTimeOfDay(&grVcodecDecHWLaxLock.rLockedTime, sizeof(VAL_TIME_T));
+@@ -789,7 +804,7 @@ static long vcodec_lat_lockhw(unsigned long arg)
+ 				bLockedHW = VAL_TRUE;
+ 				if (eValRet == VAL_RESULT_INVALID_ISR && FirstUseDecHW != 1) {
+ 					MODULE_MFV_LOGE("[WARNING] reset power/irq when HWLock!!\n");
+-					vdec_power_off();
++					vdec_lat_power_off();
+ 					disable_irq(VDEC_LAT_IRQ_ID);
+ 				}
+ 				vdec_lat_power_on();
+@@ -849,6 +864,7 @@ static long vcodec_unlockhw(unsigned long arg)
+ 	VAL_HW_LOCK_T rHWLock;
+ 	VAL_RESULT_T eValRet;
+ 	VAL_LONG_T ret;
++	VAL_ULONG_T handle_id = 0;
+ 
+ 	MODULE_MFV_LOGD("VCODEC_UNLOCKHW + tid = %d\n", current->pid);
+ 
+@@ -870,8 +886,14 @@ static long vcodec_unlockhw(unsigned long arg)
+ 		rHWLock.eDriverType == VAL_DRIVER_TYPE_VP9_DEC ||
+ 		rHWLock.eDriverType == VAL_DRIVER_TYPE_VP8_DEC) {
+ 		mutex_lock(&VdecHWLock);
++		handle_id = pmem_user_v2p_video((VAL_ULONG_T)rHWLock.pvHandle);
++		if (handle_id == 0) {
++			MODULE_MFV_LOGE("[error] handle is freed at %d\n", __LINE__);
++			mutex_unlock(&VdecHWLock);
++			return -1;
++		}
+ 		if (grVcodecDecHWLock.pvHandle ==
+-			(VAL_VOID_T *) pmem_user_v2p_video((VAL_ULONG_T) rHWLock.pvHandle)) {
++			(VAL_VOID_T *)handle_id) {
+ 			grVcodecDecHWLock.pvHandle = 0;
+ 			grVcodecDecHWLock.eDriverType = VAL_DRIVER_TYPE_NONE;
+ #ifdef CONFIG_MTK_SEC_VIDEO_PATH_SUPPORT	/* Morris Yang moved to TEE */
+@@ -909,6 +931,7 @@ static long vcodec_lat_unlockhw(unsigned long arg)
+ 	VAL_HW_LOCK_T rHWLock;
+ 	VAL_RESULT_T eValRet;
+ 	VAL_LONG_T ret;
++	VAL_ULONG_T handle_id = 0;
+ 
+ 	MODULE_MFV_LOGD("VCODEC_LAT_UNLOCKHW + tid = %d\n", current->pid);
+ 
+@@ -925,8 +948,14 @@ static long vcodec_lat_unlockhw(unsigned long arg)
+ 		rHWLock.eDriverType == VAL_DRIVER_TYPE_H264_DEC ||
+ 		rHWLock.eDriverType == VAL_DRIVER_TYPE_VP9_DEC) {
+ 		mutex_lock(&VdecHWLatLock);
++		handle_id = pmem_user_v2p_video((VAL_ULONG_T)rHWLock.pvHandle);
++		if (handle_id == 0) {
++			MODULE_MFV_LOGE("[error] handle is freed at %d\n", __LINE__);
++			mutex_unlock(&VdecHWLatLock);
++			return -1;
++		}
+ 		if (grVcodecDecHWLaxLock.pvHandle ==
+-			(VAL_VOID_T *) pmem_user_v2p_video((VAL_ULONG_T) rHWLock.pvHandle)) {
++			(VAL_VOID_T *)handle_id) {
+ 			grVcodecDecHWLaxLock.pvHandle = 0;
+ 			grVcodecDecHWLaxLock.eDriverType = VAL_DRIVER_TYPE_NONE;
+ #ifdef CONFIG_MTK_SEC_VIDEO_PATH_SUPPORT	/* Morris Yang moved to TEE */
+@@ -968,6 +997,7 @@ static long vcodec_waitisr(unsigned long arg)
+ #endif
+ 	VAL_LONG_T ret;
+ 	VAL_RESULT_T eValRet;
++	VAL_ULONG_T handle_id = 0;
+ 
+ 	MODULE_MFV_LOGD("VCODEC_WAITISR + tid = %d\n", current->pid);
+ 
+@@ -987,8 +1017,14 @@ static long vcodec_waitisr(unsigned long arg)
+ 		val_isr.eDriverType == VAL_DRIVER_TYPE_VP8_DEC ||
+ 		val_isr.eDriverType == VAL_DRIVER_TYPE_VP9_DEC) {
+ 		mutex_lock(&VdecHWLock);
++		handle_id = pmem_user_v2p_video((VAL_ULONG_T) val_isr.pvHandle);
++		if (handle_id == 0) {
++			MODULE_MFV_LOGE("[error] handle is freed at %d\n", __LINE__);
++			mutex_unlock(&VdecHWLock);
++			return -1;
++		}
+ 		if (grVcodecDecHWLock.pvHandle ==
+-			(VAL_VOID_T *) pmem_user_v2p_video((VAL_ULONG_T) val_isr.pvHandle)) {
++			(VAL_VOID_T *)handle_id) {
+ 			bLockedHW = VAL_TRUE;
+ 		} else {
+ 		}
+@@ -1032,6 +1068,7 @@ static long vcodec_wait_lat_isr(unsigned long arg)
+ #endif
+ 	VAL_LONG_T ret;
+ 	VAL_RESULT_T eValRet;
++	VAL_ULONG_T handle_id = 0;
+ 
+ 	MODULE_MFV_LOGD("VCODEC_WAIT_LAT_ISR + tid = %d\n", current->pid);
+ 
+@@ -1046,8 +1083,14 @@ static long vcodec_wait_lat_isr(unsigned long arg)
+ 		val_isr.eDriverType == VAL_DRIVER_TYPE_H264_DEC ||
+ 		val_isr.eDriverType == VAL_DRIVER_TYPE_VP9_DEC) {
+ 		mutex_lock(&VdecHWLatLock);
++		handle_id = pmem_user_v2p_video((VAL_ULONG_T) val_isr.pvHandle);
++		if (handle_id == 0) {
++			MODULE_MFV_LOGE("[error] handle is freed at %d\n", __LINE__);
++			mutex_unlock(&VdecHWLatLock);
++			return -1;
++		}
+ 		if (grVcodecDecHWLaxLock.pvHandle ==
+-			(VAL_VOID_T *) pmem_user_v2p_video((VAL_ULONG_T) val_isr.pvHandle)) {
++			(VAL_VOID_T *)handle_id) {
+ 			bLockedHW = VAL_TRUE;
+ 		} else {
+ 		}
+diff --git a/drivers/misc/mediatek/videocodec/videocodec_kernel.c b/drivers/misc/mediatek/videocodec/videocodec_kernel.c
+index 58184e18489b..900f7e3d9b5a 100644
+--- a/drivers/misc/mediatek/videocodec/videocodec_kernel.c
++++ b/drivers/misc/mediatek/videocodec/videocodec_kernel.c
+@@ -61,21 +61,26 @@ unsigned long pmem_user_v2p_video(unsigned long va)
+ 		return 0;
+ 	}
+ 
++	spin_lock(&current->mm->page_table_lock);
++
+ 	pgd = pgd_offset(current->mm, va);  /* what is tsk->mm */
+ 	if (pgd_none(*pgd) || pgd_bad(*pgd)) {
+ 		MODULE_MFV_LOGE("[ERROR] pmem_user_v2p(), va=0x%lx, pgd invalid!\n", va);
++		spin_unlock(&current->mm->page_table_lock);
+ 		return 0;
+ 	}
+ 
+ 	pud = pud_offset(pgd, va);
+ 	if (pud_none(*pud) || pud_bad(*pud)) {
+ 		MODULE_MFV_LOGE("[ERROR] pmem_user_v2p(), va=0x%lx, pud invalid!\n", va);
++		spin_unlock(&current->mm->page_table_lock);
+ 		return 0;
+ 	}
+ 
+ 	pmd = pmd_offset(pud, va);
+ 	if (pmd_none(*pmd) || pmd_bad(*pmd)) {
+ 		MODULE_MFV_LOGE("[ERROR] pmem_user_v2p(), va=0x%lx, pmd invalid!\n", va);
++		spin_unlock(&current->mm->page_table_lock);
+ 		return 0;
+ 	}
+ 
+@@ -83,10 +88,12 @@ unsigned long pmem_user_v2p_video(unsigned long va)
+ 	if (pte_present(*pte)) {
+ 		pa = (pte_val(*pte) & PHYS_MASK & (PAGE_MASK)) | pageOffset;
+ 		pte_unmap(pte);
++		spin_unlock(&current->mm->page_table_lock);
+ 		return pa;
+ 	}
+ 
+ 	MODULE_MFV_LOGE("[ERROR] pmem_user_v2p(), va=0x%lx, pte invalid!\n", va);
++	spin_unlock(&current->mm->page_table_lock);
+ 	return 0;
+ }
+ EXPORT_SYMBOL(pmem_user_v2p_video);
+diff --git a/drivers/misc/mediatek/vq/mt8695/mtk_vq_debug.c b/drivers/misc/mediatek/vq/mt8695/mtk_vq_debug.c
+index 1ebb61644027..073b49fa9d4b 100644
+--- a/drivers/misc/mediatek/vq/mt8695/mtk_vq_debug.c
++++ b/drivers/misc/mediatek/vq/mt8695/mtk_vq_debug.c
+@@ -54,37 +54,6 @@ static KREE_SESSION_HANDLE mem_session;
+ int nr_test_get_fd(struct ion_client *client, bool en)
+ {
+ 	int fd = -1;
+-	int i;
+-
+-	struct ion_handle *handle = NULL;
+-	unsigned int debug_size = 1920 * 1088 * 2;
+-	void *debug_va = NULL;
+-
+-	handle = ion_alloc(client, debug_size, 0, ION_HEAP_MULTIMEDIA_MASK, 0);
+-	if (IS_ERR(handle)) {
+-		pr_info("[IRT]allocate ion handle fail.\n");
+-		ion_free(client, handle);
+-		ion_client_destroy(client);
+-		return -1;
+-	}
+-
+-	debug_va = ion_map_kernel(client, handle);
+-	if (debug_va == NULL) {
+-		pr_info("[IRT]map va fail.\n");
+-		ion_free(client, handle);
+-		ion_client_destroy(client);
+-		return -1;
+-	}
+-
+-	fd = ion_share_dma_buf_fd(client, handle);
+-
+-	pr_info("[IRT] alloc va addr is 0x%lx fd %d\n", (unsigned long)debug_va, fd);
+-	if (en) {
+-		for (i = 0; i < 4; i++) {
+-			memset(debug_va, (i+1) * 40, 720 * 120);
+-			debug_va += 720 * 120;
+-		}
+-	}
+ 
+ 	return fd;
+ }
+diff --git a/drivers/misc/mediatek/vq/mt8695/mtk_vq_mgr.c b/drivers/misc/mediatek/vq/mt8695/mtk_vq_mgr.c
+index 41d67367fb03..52314a46e6c2 100644
+--- a/drivers/misc/mediatek/vq/mt8695/mtk_vq_mgr.c
++++ b/drivers/misc/mediatek/vq/mt8695/mtk_vq_mgr.c
+@@ -129,7 +129,6 @@ static int mtk_vq_mgr_prepare_buffer(struct ion_client *client,
+ 		}
+ 
+ 		config_info->src_mva[i] = mva;
+-		config_info->src_va[i] = ion_map_kernel(client, config_info->src_ion_handle[i]);
+ 
+ 		VQ_INFO("the %d src mva is 0x%x va:%p\n", i, config_info->src_mva[i],
+ 			config_info->src_va[i]);
+@@ -156,7 +155,6 @@ static int mtk_vq_mgr_prepare_buffer(struct ion_client *client,
+ 	}
+ 
+ 	config_info->dst_mva = mva;
+-	config_info->dst_va = ion_map_kernel(client, config_info->dst_ion_handle);
+ 
+ 	VQ_INFO("the dst mva is 0x%x va:%p\n", config_info->dst_mva, config_info->dst_va);
+ 
+diff --git a/drivers/misc/mediatek/vq/mt8695/vq_ion.c b/drivers/misc/mediatek/vq/mt8695/vq_ion.c
+index 2571bbd89dd6..9b4b30bc5e34 100644
+--- a/drivers/misc/mediatek/vq/mt8695/vq_ion.c
++++ b/drivers/misc/mediatek/vq/mt8695/vq_ion.c
+@@ -79,8 +79,6 @@ size_t vq_ion_phys_mmu_addr(struct ion_client *client, struct ion_handle *handle
+ 
+ 	ion_phys(client, handle, (ion_phys_addr_t *) mva, &size);
+ 
+-	VQ_INFO("mva[0x%08x] va:[%p]\n", *mva, ion_map_kernel(client, handle));
+-
+ 	return size;
+ 
+ }
+-- 
+2.53.0
+

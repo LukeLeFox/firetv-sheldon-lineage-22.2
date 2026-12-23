@@ -1,0 +1,27 @@
+From cf028dd36416cfefa41eab8b22a055817a22906c Mon Sep 17 00:00:00 2001
+From: Sheldon <sheldon@localhost>
+Date: Tue, 22 Dec 2026 18:44:04 +0100
+Subject: [PATCH] sheldon: enable SurfaceFlinger MediaTek HWC workarounds
+
+---
+ BoardConfig.mk | 7 +++++++
+ 1 file changed, 7 insertions(+)
+
+diff --git a/BoardConfig.mk b/BoardConfig.mk
+index c811385..4bea619 100644
+--- a/BoardConfig.mk
++++ b/BoardConfig.mk
+@@ -18,3 +18,10 @@ include device/amazon/mt8695-common/BoardConfigCommon.mk
+ 
+ # Inherit the proprietary files
+ -include vendor/amazon/sheldon/BoardConfigVendor.mk
++
++# SurfaceFlinger workarounds for the MediaTek HWC (frameworks/native sheldon-m3)
++SOONG_CONFIG_NAMESPACES += surfaceflinger_workarounds
++SOONG_CONFIG_surfaceflinger_workarounds += force_hwc_buffer_resubmit_video
++SOONG_CONFIG_surfaceflinger_workarounds_force_hwc_buffer_resubmit_video := true
++SOONG_CONFIG_surfaceflinger_workarounds += force_hwc_layer_recreate_protected_to_1x1
++SOONG_CONFIG_surfaceflinger_workarounds_force_hwc_layer_recreate_protected_to_1x1 := true
+-- 
+2.53.0
+

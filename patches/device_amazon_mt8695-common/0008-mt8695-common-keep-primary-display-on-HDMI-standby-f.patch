@@ -1,0 +1,27 @@
+From 4a8e2d022ae8a11de47577463d80ffd79094fc40 Mon Sep 17 00:00:00 2001
+From: Sheldon <sheldon@localhost>
+Date: Tue, 22 Dec 2026 16:57:10 +0100
+Subject: [PATCH] mt8695-common: keep primary display on HDMI standby, fdsan
+ warn_once
+
+---
+ vendor.prop | 6 ++++++
+ 1 file changed, 6 insertions(+)
+
+diff --git a/vendor.prop b/vendor.prop
+index 73f1223..cd37ab7 100644
+--- a/vendor.prop
++++ b/vendor.prop
+@@ -57,3 +57,9 @@ bluetooth.profile.pan.nap.enabled?=true
+ bluetooth.profile.pan.panu.enabled?=true
+ bluetooth.profile.pbap.server.enabled?=true
+ bluetooth.profile.sap.server.enabled?=true
++
++# Display: HDMI sink standby reports a primary-display disconnect; keep it
++ro.surface_flinger.ignore_primary_disconnect=true
++
++# Legacy vendor HALs (e.g. wifi@1.0-service-mediatek) trip fdsan aborts
++debug.fdsan=warn_once
+-- 
+2.53.0
+

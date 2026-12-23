@@ -1,0 +1,143 @@
+From 81ddbbdaeec38fff905d750278b2cf8a22ac2bfd Mon Sep 17 00:00:00 2001
+From: Sheldon <sheldon@localhost>
+Date: Tue, 22 Dec 2026 12:10:27 +0100
+Subject: [PATCH] audio: default: gate post-Q stream_out callbacks on device
+ version
+
+Legacy audio HALs built against Android 9 headers (device API 3.0) end
+struct audio_stream_out at update_source_metadata. StreamOut read later
+function pointers (set_event_callback, playback rate, dual mono, latency
+mode...) past the end of the vendor struct and jumped into the heap:
+android.hardware.audio.service SIGSEGV in StreamOut::setEventCallback on
+the Fire TV Stick (sheldon), then AudioService had no volume state and
+system_server died in TvInputManagerService.
+
+Treat those fields as absent unless the device reports API >= 3.1, as
+Device.cpp already does for add/remove_device_effect.
+
+Change-Id: Iaf5af3a19cae0d6dab859b2845e9ed092c04933f
+---
+ audio/core/all-versions/default/StreamOut.cpp | 31 ++++++++++++-------
+ 1 file changed, 20 insertions(+), 11 deletions(-)
+
+diff --git a/audio/core/all-versions/default/StreamOut.cpp b/audio/core/all-versions/default/StreamOut.cpp
+index 09df4ed..7aa2d64 100644
+--- a/audio/core/all-versions/default/StreamOut.cpp
++++ b/audio/core/all-versions/default/StreamOut.cpp
+@@ -33,6 +33,15 @@
+ #include <util/CoreUtils.h>
+ #include <utils/Trace.h>
+ 
++/*
++ * Project Sheldon: legacy audio HALs built against the Android 9 headers
++ * (AUDIO_DEVICE_API_VERSION_3_0 or older) end struct audio_stream_out at
++ * update_source_metadata. Reading any later function pointer reads past the
++ * end of the vendor's struct, and calling it jumps into the heap
++ * (StreamOut::setEventCallback crash on the Fire TV Stick sheldon).
++ */
++#define HAL_HAS_V3_1_FIELDS (mDevice->version() >= AUDIO_DEVICE_API_VERSION_3_1)
++
+ namespace android {
+ namespace hardware {
+ namespace audio {
+@@ -652,7 +661,7 @@ Return<Result> StreamOut::updateSourceMetadata(const SourceMetadata& sourceMetad
+         }
+         return doUpdateSourceMetadata(sourceMetadata);
+     } else {
+-        if (mStream->update_source_metadata_v7 == nullptr) {
++        if ((!HAL_HAS_V3_1_FIELDS || mStream->update_source_metadata_v7 == nullptr)) {
+             return Result::NOT_SUPPORTED;
+         }
+         return doUpdateSourceMetadataV7(sourceMetadata);
+@@ -668,7 +677,7 @@ Return<Result> StreamOut::selectPresentation(int32_t /*presentationId*/, int32_t
+ #if MAJOR_VERSION >= 6
+ Return<void> StreamOut::getDualMonoMode(getDualMonoMode_cb _hidl_cb) {
+     audio_dual_mono_mode_t mode = AUDIO_DUAL_MONO_MODE_OFF;
+-    Result retval = mStream->get_dual_mono_mode != nullptr
++    Result retval = (HAL_HAS_V3_1_FIELDS && mStream->get_dual_mono_mode != nullptr)
+                             ? Stream::analyzeStatus("get_dual_mono_mode",
+                                                     mStream->get_dual_mono_mode(mStream, &mode))
+                             : Result::NOT_SUPPORTED;
+@@ -677,7 +686,7 @@ Return<void> StreamOut::getDualMonoMode(getDualMonoMode_cb _hidl_cb) {
+ }
+ 
+ Return<Result> StreamOut::setDualMonoMode(DualMonoMode mode) {
+-    return mStream->set_dual_mono_mode != nullptr
++    return (HAL_HAS_V3_1_FIELDS && mStream->set_dual_mono_mode != nullptr)
+                    ? Stream::analyzeStatus(
+                              "set_dual_mono_mode",
+                              mStream->set_dual_mono_mode(mStream,
+@@ -687,7 +696,7 @@ Return<Result> StreamOut::setDualMonoMode(DualMonoMode mode) {
+ 
+ Return<void> StreamOut::getAudioDescriptionMixLevel(getAudioDescriptionMixLevel_cb _hidl_cb) {
+     float leveldB = -std::numeric_limits<float>::infinity();
+-    Result retval = mStream->get_audio_description_mix_level != nullptr
++    Result retval = (HAL_HAS_V3_1_FIELDS && mStream->get_audio_description_mix_level != nullptr)
+                             ? Stream::analyzeStatus(
+                                       "get_audio_description_mix_level",
+                                       mStream->get_audio_description_mix_level(mStream, &leveldB))
+@@ -697,7 +706,7 @@ Return<void> StreamOut::getAudioDescriptionMixLevel(getAudioDescriptionMixLevel_
+ }
+ 
+ Return<Result> StreamOut::setAudioDescriptionMixLevel(float leveldB) {
+-    return mStream->set_audio_description_mix_level != nullptr
++    return (HAL_HAS_V3_1_FIELDS && mStream->set_audio_description_mix_level != nullptr)
+                    ? Stream::analyzeStatus(
+                              "set_audio_description_mix_level",
+                              mStream->set_audio_description_mix_level(mStream, leveldB))
+@@ -707,7 +716,7 @@ Return<Result> StreamOut::setAudioDescriptionMixLevel(float leveldB) {
+ Return<void> StreamOut::getPlaybackRateParameters(getPlaybackRateParameters_cb _hidl_cb) {
+     audio_playback_rate_t rate = AUDIO_PLAYBACK_RATE_INITIALIZER;
+     Result retval =
+-            mStream->get_playback_rate_parameters != nullptr
++            (HAL_HAS_V3_1_FIELDS && mStream->get_playback_rate_parameters != nullptr)
+                     ? Stream::analyzeStatus("get_playback_rate_parameters",
+                                             mStream->get_playback_rate_parameters(mStream, &rate))
+                     : Result::NOT_SUPPORTED;
+@@ -722,14 +731,14 @@ Return<Result> StreamOut::setPlaybackRateParameters(const PlaybackRate& playback
+             playbackRate.speed, playbackRate.pitch,
+             static_cast<audio_timestretch_stretch_mode_t>(playbackRate.timestretchMode),
+             static_cast<audio_timestretch_fallback_mode_t>(playbackRate.fallbackMode)};
+-    return mStream->set_playback_rate_parameters != nullptr
++    return (HAL_HAS_V3_1_FIELDS && mStream->set_playback_rate_parameters != nullptr)
+                    ? Stream::analyzeStatus("set_playback_rate_parameters",
+                                            mStream->set_playback_rate_parameters(mStream, &rate))
+                    : Result::NOT_SUPPORTED;
+ }
+ 
+ Return<Result> StreamOut::setEventCallback(const sp<IStreamOutEventCallback>& callback) {
+-    if (mStream->set_event_callback == nullptr) return Result::NOT_SUPPORTED;
++    if ((!HAL_HAS_V3_1_FIELDS || mStream->set_event_callback == nullptr)) return Result::NOT_SUPPORTED;
+     int result = mStream->set_event_callback(mStream, StreamOut::asyncEventCallback, this);
+     if (result == 0) {
+         mEventCallback = callback;
+@@ -764,7 +773,7 @@ int StreamOut::asyncEventCallback(stream_event_callback_type_t event, void* para
+ 
+ #if MAJOR_VERSION == 7 && MINOR_VERSION == 1
+ Return<Result> StreamOut::setLatencyMode(LatencyMode mode) {
+-    return mStream->set_latency_mode != nullptr
++    return (HAL_HAS_V3_1_FIELDS && mStream->set_latency_mode != nullptr)
+                    ? Stream::analyzeStatus(
+                              "set_latency_mode",
+                              mStream->set_latency_mode(mStream,
+@@ -778,7 +787,7 @@ Return<void> StreamOut::getRecommendedLatencyModes(getRecommendedLatencyModes_cb
+     size_t num_modes = AUDIO_LATENCY_MODE_CNT;
+     audio_latency_mode_t modes[AUDIO_LATENCY_MODE_CNT];
+ 
+-    if (mStream->get_recommended_latency_modes != nullptr &&
++    if ((HAL_HAS_V3_1_FIELDS && mStream->get_recommended_latency_modes != nullptr) &&
+         mStream->get_recommended_latency_modes(mStream, &modes[0], &num_modes) == 0) {
+         if (num_modes == 0 || num_modes > AUDIO_LATENCY_MODE_CNT) {
+             ALOGW("%s invalid number of modes returned: %zu", __func__, num_modes);
+@@ -818,7 +827,7 @@ void StreamOut::latencyModeCallback(audio_latency_mode_t* modes, size_t num_mode
+ 
+ Return<Result> StreamOut::setLatencyModeCallback(
+         const sp<IStreamOutLatencyModeCallback>& callback) {
+-    if (mStream->set_latency_mode_callback == nullptr) return Result::NOT_SUPPORTED;
++    if ((!HAL_HAS_V3_1_FIELDS || mStream->set_latency_mode_callback == nullptr)) return Result::NOT_SUPPORTED;
+     int result = mStream->set_latency_mode_callback(mStream, StreamOut::latencyModeCallback, this);
+     if (result == 0) {
+         mLatencyModeCallback = callback;
+-- 
+2.53.0
+

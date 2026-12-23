@@ -1,0 +1,28 @@
+From f301f66d1d3735b9255ca816c3c011abb1b5cb8b Mon Sep 17 00:00:00 2001
+From: Sheldon <sheldon@localhost>
+Date: Tue, 22 Dec 2026 13:07:42 +0100
+Subject: [PATCH] mt8695: turn C comments in FireOS init scripts into #
+ comments
+
+host_init_verifier rejects the /* */ license headers of the amazonthermal
+and networkpower .rc blobs.
+---
+ extract-files.py | 2 ++
+ 1 file changed, 2 insertions(+)
+
+diff --git a/extract-files.py b/extract-files.py
+index 1d8e0c0..342baaf 100755
+--- a/extract-files.py
++++ b/extract-files.py
+@@ -83,6 +83,8 @@ blob_fixups: blob_fixups_user_type = {
+         .add_needed('libtz_uree.so'),
+     ('vendor/lib/fireos.hardware.amazonthermal@1.0.so', 'vendor/lib/fireos.hardware.amazonthermal@1.1.so', 'vendor/lib/fireos.hardware.avsync@1.0.so', 'vendor/lib/fireos.hardware.connectivity@1.0.so', 'vendor/lib/fireos.hardware.connectivity.networkpower@1.0.so', 'vendor/lib/fireos.hardware.idme@1.0.so', 'vendor/lib/fireos.hardware.idme@1.1.so', 'vendor/lib/fireos.hardware.localtime@1.0.so', 'vendor/lib/vendor.mediatek.hardware.nvram@1.0.so', 'vendor/lib/vendor.mediatek.hardware.nvram@1.1.so'): blob_fixup()
+         .replace_needed('libhidlbase.so', 'libhidlbase-v32.so'),
++    ('vendor/etc/init/fireos.hardware.amazonthermal@1.0-service.rc', 'vendor/etc/init/fireos.hardware.connectivity.networkpower@1.0-service.rc'): blob_fixup()
++        .regex_replace(r'(?m)^(/\*| \*/| \*)', '#'),
+ }  # fmt: skip
+ 
+ module = ExtractUtilsModule(
+-- 
+2.53.0
+

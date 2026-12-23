@@ -1,0 +1,26 @@
+From 388b0760af2cc0284999b99e8b7e1d26b9100846 Mon Sep 17 00:00:00 2001
+From: Sheldon <sheldon@localhost>
+Date: Tue, 22 Dec 2026 12:23:35 +0100
+Subject: [PATCH] mt8695: mark the legacy audio HAL stream_in as pre-P
+
+Needs the local hardware/interfaces patch that reads
+ro.vendor.audio.legacy_stream_in_o.
+---
+ vendor.prop | 4 ++++
+ 1 file changed, 4 insertions(+)
+
+diff --git a/vendor.prop b/vendor.prop
+index f30c182..4943769 100644
+--- a/vendor.prop
++++ b/vendor.prop
+@@ -31,3 +31,7 @@ ro.recovery.batteryless=true
+ # Graphics: Android 15 libEGL no longer scans /vendor/lib/egl, the driver
+ # suffix must be named explicitly (libEGL_POWERVR_ROGUE.so)
+ ro.hardware.egl=POWERVR_ROGUE
++
++# Audio: the FireOS legacy HAL has a pre-Android-9 struct audio_stream_in
++# (patches/hardware-interfaces/0002)
++ro.vendor.audio.legacy_stream_in_o=true
+-- 
+2.53.0
+

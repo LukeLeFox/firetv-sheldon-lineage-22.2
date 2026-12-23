@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Copy to .repo/local_manifests/. The kernel and the proprietary files are set up separately, see BUILDING.md. -->
+<manifest>
+  <remote name="amazon-oss" fetch="https://github.com/amazon-oss" />
+
+  <project path="device/amazon/sheldon" name="android_device_amazon_sheldon"
+           remote="amazon-oss" revision="4e73c480bb0477ad4ab3046c907ad786530a5df5" />
+  <project path="device/amazon/mt8695-common" name="android_device_amazon_mt8695-common"
+           remote="amazon-oss" revision="eba873aadb160fbb94934602216a6e5e119c5592" />
+  <project path="hardware/amazon" name="android_hardware_amazon"
+           remote="amazon-oss" revision="e102efa3a1e4b9c0c30070b814a17be8cf5caff4" />
+  <project path="hardware/mediatek" name="LineageOS/android_hardware_mediatek"
+           remote="github" revision="287e9393689fa73b2036f0ffe700f0748597616d" />
+</manifest>

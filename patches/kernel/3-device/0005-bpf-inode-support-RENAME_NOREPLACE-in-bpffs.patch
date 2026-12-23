@@ -1,0 +1,55 @@
+From ef152e4b8f1b7cc896d2fab38558adda7a32c522 Mon Sep 17 00:00:00 2001
+From: Sheldon <sheldon@localhost>
+Date: Tue, 22 Dec 2026 11:28:02 +0100
+Subject: [PATCH] bpf: inode: support RENAME_NOREPLACE in bpffs
+
+Android 15 NetBpfLoad pins objects with renameat2(RENAME_NOREPLACE).
+On 4.4 vfs_rename() rejects any flag with -EINVAL unless the directory
+has ->rename2, so bpfloader fails on netd.o and init reboots with
+'bpfloader-failed'. Add ->rename2 accepting RENAME_NOREPLACE, as libfs
+does upstream since 4.9 (e0e0be8a8355).
+---
+ kernel/bpf/inode.c | 20 ++++++++++++++++++++
+ 1 file changed, 20 insertions(+)
+
+diff --git a/kernel/bpf/inode.c b/kernel/bpf/inode.c
+index d8a9e7019df2..b45b4ffafe8d 100644
+--- a/kernel/bpf/inode.c
++++ b/kernel/bpf/inode.c
+@@ -216,6 +216,25 @@ static int bpf_symlink(struct inode *dir, struct dentry *dentry,
+ 	return 0;
+ }
+ 
++/*
++ * Android 15 NetBpfLoad pins maps and programs with
++ * renameat2(..., RENAME_NOREPLACE). On 4.4 vfs_rename() returns -EINVAL
++ * for any flag unless ->rename2 exists. Accept RENAME_NOREPLACE like
++ * upstream libfs does since 4.9 (e0e0be8a8355).
++ */
++static int bpf_rename2(struct inode *old_dir, struct dentry *old_dentry,
++		       struct inode *new_dir, struct dentry *new_dentry,
++		       unsigned int flags)
++{
++	if (flags & ~RENAME_NOREPLACE)
++		return -EINVAL;
++	/* vfs_rename() already returns -EEXIST for an existing target
++	 * when RENAME_NOREPLACE is set; check again for safety. */
++	if ((flags & RENAME_NOREPLACE) && d_really_is_positive(new_dentry))
++		return -EEXIST;
++	return simple_rename(old_dir, old_dentry, new_dir, new_dentry);
++}
++
+ static const struct inode_operations bpf_dir_iops = {
+ 	.lookup		= bpf_lookup,
+ 	.mknod		= bpf_mkobj,
+@@ -223,6 +242,7 @@ static const struct inode_operations bpf_dir_iops = {
+ 	.symlink	= bpf_symlink,
+ 	.rmdir		= simple_rmdir,
+ 	.rename		= simple_rename,
++	.rename2	= bpf_rename2,
+ 	.link		= simple_link,
+ 	.unlink		= simple_unlink,
+ };
+-- 
+2.53.0
+

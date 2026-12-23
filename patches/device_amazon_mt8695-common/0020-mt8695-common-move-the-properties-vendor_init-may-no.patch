@@ -1,0 +1,80 @@
+From 43ab23136b0a5de8a2e640e0879d2d525904671f Mon Sep 17 00:00:00 2001
+From: Sheldon <sheldon@localhost>
+Date: Wed, 23 Dec 2026 23:17:06 +0100
+Subject: [PATCH] mt8695-common: move the properties vendor_init may not set to
+ system.prop
+
+Once enforcing they would be dropped silently, including
+ro.surface_flinger.ignore_primary_disconnect, which keeps the primary
+display alive while the TV is in standby.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ system.prop | 11 +++++++++++
+ vendor.prop |  8 --------
+ 2 files changed, 11 insertions(+), 8 deletions(-)
+
+diff --git a/system.prop b/system.prop
+index 7b081db..393664a 100644
+--- a/system.prop
++++ b/system.prop
+@@ -1,5 +1,16 @@
++# vendor_init may not set these: they have system labels, or none.
++# Checked with tools/m3/selinux-props.py.
++
+ # Fastbootd
+ ro.fastbootd.available=true
+ 
+ # Graphics
++ro.surface_flinger.ignore_primary_disconnect=true
+ service.sf.prime_shader_cache=0
++
++# Media
++ro.amazon.sys.fbs-size=1920x1080
++ro.mtk_sec_video_path_support=1
++
++# Recovery
++ro.recovery.batteryless=true
+diff --git a/vendor.prop b/vendor.prop
+index eea3705..e8487d0 100644
+--- a/vendor.prop
++++ b/vendor.prop
+@@ -22,9 +22,6 @@ ro.vendor.mtk_tb_hdmi=internal,hidl,1080plimit
+ ro.crypto.volume.filenames_mode=aes-256-cts
+ ro.vendor.mtk_in_house_tee_support=true
+ 
+-# Recovery
+-ro.recovery.batteryless=true
+-
+ # Graphics: Android 15 libEGL no longer scans /vendor/lib/egl, the driver
+ # suffix must be named explicitly (libEGL_POWERVR_ROGUE.so)
+ ro.hardware.egl=POWERVR_ROGUE
+@@ -55,9 +52,6 @@ bluetooth.profile.pan.panu.enabled?=true
+ bluetooth.profile.pbap.server.enabled?=true
+ bluetooth.profile.sap.server.enabled?=true
+ 
+-# Display: HDMI sink standby reports a primary-display disconnect; keep it
+-ro.surface_flinger.ignore_primary_disconnect=true
+-
+ # Legacy vendor HALs (e.g. wifi@1.0-service-mediatek) trip fdsan aborts
+ debug.fdsan=warn_once
+ 
+@@ -80,7 +74,6 @@ debug.sf.predict_hwc_composition_strategy=0
+ debug.sf.use_phase_offsets_as_durations=1
+ media.stagefright.thumbnail.prefer_hw_codecs=true
+ persist.wifi.rssi.thresholds=-85,-80,-73,-69
+-ro.amazon.sys.fbs-size=1920x1080
+ ro.hw_timeout_multiplier=6
+ ro.lmk.kill_heaviest_task=true
+ ro.lmk.kill_timeout_ms=100
+@@ -88,7 +81,6 @@ ro.lmk.log_stats=false
+ ro.lmk.upgrade_pressure=60
+ ro.lmk.use_minfree_levels=true
+ ro.lmk.use_new_strategy=true
+-ro.mtk_sec_video_path_support=1
+ ro.opengles.version=196610
+ ro.vendor.mtk.omx.vdec.di=1
+ ro.vendor.mtk_pq_color_mode=1
+-- 
+2.53.0
+

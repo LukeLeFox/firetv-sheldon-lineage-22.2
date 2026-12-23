@@ -1,0 +1,44 @@
+From 0412884cb5e55ef0b47662cbc4b3886978ea90c0 Mon Sep 17 00:00:00 2001
+From: Sheldon <sheldon@localhost>
+Date: Tue, 22 Dec 2026 17:13:08 +0100
+Subject: [PATCH] mt8695-common: ship configstore-utils for MTK OMX, stop
+ configstore HAL
+
+libui-v28 (needed by libMtkOmxVdecEx) links android.hardware.configstore-utils,
+which is no longer provided by the VNDK; without it no MTK video decoder loads.
+---
+ mt8695.mk                  | 3 ++-
+ rootdir/etc/init.mt8695.rc | 6 ++++++
+ 2 files changed, 8 insertions(+), 1 deletion(-)
+
+diff --git a/mt8695.mk b/mt8695.mk
+index 47b05ae..5563ea8 100644
+--- a/mt8695.mk
++++ b/mt8695.mk
+@@ -152,7 +152,8 @@ PRODUCT_PACKAGES += \
+     android.hardware.media.omx@1.0-service \
+     android.hardware.media.omx@1.0.vendor \
+     libstagefright_foundation.vendor \
+-    libui-v28
++    libui-v28 \
++    android.hardware.configstore-utils.vendor
+ 
+ # Permissions (Project Sheldon M3)
+ PRODUCT_COPY_FILES += \
+diff --git a/rootdir/etc/init.mt8695.rc b/rootdir/etc/init.mt8695.rc
+index 58a2a64..e2f2cab 100644
+--- a/rootdir/etc/init.mt8695.rc
++++ b/rootdir/etc/init.mt8695.rc
+@@ -519,3 +519,9 @@ service devcfg /vendor/bin/devcfg.sh
+     group system
+     oneshot
+     disabled
++
++# configstore@1.1-service (pulled in for shipping API <= 29) aborts in a loop
++# because it has no VINTF entry here; SurfaceFlinger uses sysprops instead.
++# LOS 20 removed it with disable_configstore, which no longer exists.
++on boot
++    stop vendor.configstore-hal
+-- 
+2.53.0
+

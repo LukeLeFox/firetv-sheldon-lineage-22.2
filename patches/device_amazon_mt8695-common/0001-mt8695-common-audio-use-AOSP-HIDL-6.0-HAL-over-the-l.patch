@@ -1,0 +1,122 @@
+From 518725fc04f5c058bb5145f87cdad85c0287e353 Mon Sep 17 00:00:00 2001
+From: Sheldon <sheldon@localhost>
+Date: Mon, 21 Dec 2026 17:25:10 +0100
+Subject: [PATCH] mt8695-common: audio: use AOSP HIDL 6.0 HAL over the legacy
+ primary module
+
+Android 15 libaudiohal only loads AIDL and HIDL 6.0/7.0/7.1
+(frameworks/av media/libaudiohal/FactoryHal.cpp), so the FireOS @4.0
+audio service is never used and audio would be missing (Project Sheldon
+blocker B3). audio.primary.mt8695.so is a standard libhardware module
+(exports HMI), so serve it through the AOSP default
+android.hardware.audio@6.0-impl / audio.effect@6.0-impl, the version that
+FCM level 5 (the device target-level) lists.
+
+Lost: FireOS-specific IDevicesFactory extensions (to be evaluated on
+hardware: HDMI passthrough, Dolby, AV sync).
+
+Project Sheldon M2, experimental, not tested on hardware.
+---
+ device_framework_compatibility_matrix.xml | 20 ++------------------
+ manifest.xml                              |  9 ++-------
+ mt8695.mk                                 |  7 ++++++-
+ rootdir/etc/init.mt8695.rc                |  3 +++
+ 4 files changed, 13 insertions(+), 26 deletions(-)
+
+diff --git a/device_framework_compatibility_matrix.xml b/device_framework_compatibility_matrix.xml
+index c906490..aac1df7 100644
+--- a/device_framework_compatibility_matrix.xml
++++ b/device_framework_compatibility_matrix.xml
+@@ -2,23 +2,7 @@
+      Copyright (C) 2024 The LineageOS Project
+      SPDX-License-Identifier: Apache-2.0
+ -->
++<!-- Project Sheldon M2 (B3): audio @4.0 entries removed, the device now
++     serves audio/effect @6.0, which FCM level 5 already lists. -->
+ <compatibility-matrix version="4.0" type="framework">
+-    <hal format="hidl">
+-        <name>android.hardware.audio</name>
+-        <transport>hwbinder</transport>
+-        <version>4.0</version>
+-        <interface>
+-            <name>IDevicesFactory</name>
+-            <instance>default</instance>
+-        </interface>
+-    </hal>
+-    <hal format="hidl">
+-        <name>android.hardware.audio.effect</name>
+-        <transport>hwbinder</transport>
+-        <version>4.0</version>
+-        <interface>
+-            <name>IEffectsFactory</name>
+-            <instance>default</instance>
+-        </interface>
+-    </hal>
+ </compatibility-matrix>
+diff --git a/manifest.xml b/manifest.xml
+index 5ee2d43..528ff9a 100644
+--- a/manifest.xml
++++ b/manifest.xml
+@@ -2,12 +2,12 @@
+     <hal format="hidl">
+         <name>android.hardware.audio</name>
+         <transport>hwbinder</transport>
+-        <fqname>@4.0::IDevicesFactory/default</fqname>
++        <fqname>@6.0::IDevicesFactory/default</fqname>
+     </hal>
+     <hal format="hidl">
+         <name>android.hardware.audio.effect</name>
+         <transport>hwbinder</transport>
+-        <fqname>@4.0::IEffectsFactory/default</fqname>
++        <fqname>@6.0::IEffectsFactory/default</fqname>
+     </hal>
+     <hal format="hidl">
+         <name>android.hardware.bluetooth.audio</name>
+@@ -49,11 +49,6 @@
+         <transport>hwbinder</transport>
+         <fqname>@1.0::IHdmiCec/default</fqname>
+     </hal>
+-    <hal format="hidl">
+-        <name>fireos.hardware.audio</name>
+-        <transport>hwbinder</transport>
+-        <fqname>@4.0::IDevicesFactory/default</fqname>
+-    </hal>
+     <hal format="hidl">
+         <name>fireos.hardware.drmprov</name>
+         <transport>hwbinder</transport>
+diff --git a/mt8695.mk b/mt8695.mk
+index a13a337..2cc60e7 100644
+--- a/mt8695.mk
++++ b/mt8695.mk
+@@ -28,8 +28,13 @@ PRODUCT_PACKAGES += \
+     audio.usb.default \
+     audio.r_submix.default
+ 
++# Project Sheldon M2 (B3): AOSP HIDL 6.0 wrapper (FCM level 5) over the legacy
++# audio.primary.mt8695 module, instead of the FireOS @4.0 service that
++# Android 15 libaudiohal can no longer load.
+ PRODUCT_PACKAGES += \
+-    fireos.hardware.audio.service
++    android.hardware.audio.service \
++    android.hardware.audio@6.0-impl \
++    android.hardware.audio.effect@6.0-impl
+ 
+ PRODUCT_PACKAGES += \
+     android.hardware.bluetooth.audio@2.1-impl \
+diff --git a/rootdir/etc/init.mt8695.rc b/rootdir/etc/init.mt8695.rc
+index 6589123..58a2a64 100644
+--- a/rootdir/etc/init.mt8695.rc
++++ b/rootdir/etc/init.mt8695.rc
+@@ -64,6 +64,9 @@ on post-fs
+     chown root system /proc/mtprof/reboot_pid
+ 
+ on post-fs-data
++    # Audio HAL data dir (was created by fireos.hardware.audio.service.rc)
++    mkdir /data/vendor/audiohal 0771 audioserver audio
++
+     start devcfg
+ 
+     chown system system /mnt/vendor/persist
+-- 
+2.53.0
+

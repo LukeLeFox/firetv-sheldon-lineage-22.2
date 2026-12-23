@@ -1,0 +1,39 @@
+From bb34e2bff2226504e82fbb1192df4d695971397f Mon Sep 17 00:00:00 2001
+From: Sheldon <sheldon@localhost>
+Date: Tue, 22 Dec 2026 16:40:12 +0100
+Subject: [PATCH] mt8695-common: enable Bluetooth profiles (HID Host) via
+ vendor.prop
+
+---
+ vendor.prop | 18 ++++++++++++++++++
+ 1 file changed, 18 insertions(+)
+
+diff --git a/vendor.prop b/vendor.prop
+index fbc68ae..73f1223 100644
+--- a/vendor.prop
++++ b/vendor.prop
+@@ -39,3 +39,21 @@ ro.vendor.audio.legacy_stream_in_o=true
+ # USB: gadget vendor id (Project Sheldon M3), without it init.mt8695.usb.rc
+ # leaves the gadget unconfigured
+ ro.vendor.usb.vid=18D1
++
++# Bluetooth profiles (ported from the LOS 20 sheldon tree; without them
++# HID Host stays disabled and BLE remotes bond but never connect)
++bluetooth.le.disable_apcf_extended_features=1
++bluetooth.profile.a2dp.source.enabled?=true
++bluetooth.profile.avrcp.target.enabled?=true
++bluetooth.profile.bas.client.enabled?=true
++bluetooth.profile.gatt.enabled?=true
++bluetooth.profile.hfp.ag.enabled?=false
++bluetooth.profile.hfp.hf.enabled?=false
++bluetooth.profile.hid.device.enabled?=true
++bluetooth.profile.hid.host.enabled?=true
++bluetooth.profile.map.server.enabled?=true
++bluetooth.profile.opp.enabled?=true
++bluetooth.profile.pan.nap.enabled?=true
++bluetooth.profile.pan.panu.enabled?=true
++bluetooth.profile.pbap.server.enabled?=true
++bluetooth.profile.sap.server.enabled?=true
+-- 
+2.53.0
+

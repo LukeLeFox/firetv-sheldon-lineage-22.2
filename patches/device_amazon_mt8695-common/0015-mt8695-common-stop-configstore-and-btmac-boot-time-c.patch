@@ -1,0 +1,89 @@
+From ed3b40c1840495ed499caf785732ddb1da681123 Mon Sep 17 00:00:00 2001
+From: Sheldon <sheldon@localhost>
+Date: Tue, 22 Dec 2026 21:20:57 +0100
+Subject: [PATCH] mt8695-common: stop configstore and btmac boot-time crashes
+
+- configstore@1.1-service: define it disabled (it has no VINTF entry and
+  aborted once per boot before the old 'stop' ran).
+- btmac: run it through btmac-once.sh only while
+  persist.service.bdroid.bdaddr is unset; the blob sets the address
+  correctly but segfaults on exit in libhidlbase.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ mt8695.mk                  |  1 +
+ rootdir/Android.bp         |  6 ++++++
+ rootdir/bin/btmac-once.sh  |  7 +++++++
+ rootdir/etc/init.mt8695.rc | 16 ++++++++++++++--
+ 4 files changed, 28 insertions(+), 2 deletions(-)
+ create mode 100644 rootdir/bin/btmac-once.sh
+
+diff --git a/mt8695.mk b/mt8695.mk
+index 5563ea8..d1c083c 100644
+--- a/mt8695.mk
++++ b/mt8695.mk
+@@ -175,6 +175,7 @@ PRODUCT_COPY_FILES += \
+ # Rootdir
+ PRODUCT_PACKAGES += \
+     init.mt8695.rc \
++    btmac-once.sh \
+     init.mt8695.usb.rc \
+     init.connectivity.rc \
+     init.project.rc \
+diff --git a/rootdir/Android.bp b/rootdir/Android.bp
+index 059ff22..8cbc14b 100644
+--- a/rootdir/Android.bp
++++ b/rootdir/Android.bp
+@@ -51,3 +51,9 @@ prebuilt_etc {
+     src: "etc/ueventd.mt8695.rc",
+     vendor: true,
+ }
++
++sh_binary {
++    name: "btmac-once.sh",
++    src: "bin/btmac-once.sh",
++    vendor: true,
++}
+diff --git a/rootdir/bin/btmac-once.sh b/rootdir/bin/btmac-once.sh
+new file mode 100644
+index 0000000..180b28d
+--- /dev/null
++++ b/rootdir/bin/btmac-once.sh
+@@ -0,0 +1,7 @@
++#!/vendor/bin/sh
++# Project Sheldon: run the Amazon btmac helper only when the Bluetooth address
++# is not stored yet. btmac reads it from IDME and sets
++# persist.service.bdroid.bdaddr correctly, but then crashes on exit inside
++# libhidlbase (static destructor), leaving a tombstone on every boot.
++[ -n "$(getprop persist.service.bdroid.bdaddr)" ] && exit 0
++exec /vendor/bin/btmac
+diff --git a/rootdir/etc/init.mt8695.rc b/rootdir/etc/init.mt8695.rc
+index 56e1e24..5d12860 100644
+--- a/rootdir/etc/init.mt8695.rc
++++ b/rootdir/etc/init.mt8695.rc
+@@ -523,8 +523,20 @@ service devcfg /vendor/bin/devcfg.sh
+ # configstore@1.1-service (pulled in for shipping API <= 29) aborts in a loop
+ # because it has no VINTF entry here; SurfaceFlinger uses sysprops instead.
+ # LOS 20 removed it with disable_configstore, which no longer exists.
+-on boot
+-    stop vendor.configstore-hal
++service vendor.configstore-hal /vendor/bin/hw/android.hardware.configstore@1.1-service
++    override
++    class hal
++    user system
++    group system
++    disabled
++
++# btmac (Amazon blob) sets the BT address from IDME, then crashes on exit:
++# run it only while persist.service.bdroid.bdaddr is still unset.
++service btmac /vendor/bin/btmac-once.sh
++    override
++    disabled
++    oneshot
++    user system
+ 
+ # MTK OMX decoders open /dev/Vcodec*, /dev/MTK_SMI and /dev/mtk_vq_mgr
+ # (owned media:system 0660); without these groups they fail with
+-- 
+2.53.0
+

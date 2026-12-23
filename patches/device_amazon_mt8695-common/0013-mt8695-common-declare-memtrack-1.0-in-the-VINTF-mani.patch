@@ -1,0 +1,30 @@
+From d6510928d7fcc035642ab7c8bffdc059fdd86b06 Mon Sep 17 00:00:00 2001
+From: Sheldon <sheldon@localhost>
+Date: Tue, 22 Dec 2026 18:42:30 +0100
+Subject: [PATCH] mt8695-common: declare memtrack@1.0 in the VINTF manifest
+
+The service is built and started but could not register, so init restarted
+it every 5 s. Allowed by compatibility_matrix.5 (target-level 5).
+---
+ manifest.xml | 5 +++++
+ 1 file changed, 5 insertions(+)
+
+diff --git a/manifest.xml b/manifest.xml
+index b33c333..8542c05 100644
+--- a/manifest.xml
++++ b/manifest.xml
+@@ -9,6 +9,11 @@
+         <transport>hwbinder</transport>
+         <fqname>@6.0::IEffectsFactory/default</fqname>
+     </hal>
++    <hal format="hidl">
++        <name>android.hardware.memtrack</name>
++        <transport>hwbinder</transport>
++        <fqname>@1.0::IMemtrack/default</fqname>
++    </hal>
+     <hal format="hidl">
+         <name>android.hardware.bluetooth</name>
+         <transport>hwbinder</transport>
+-- 
+2.53.0
+

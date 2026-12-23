@@ -1,0 +1,485 @@
+From b0a32b0dd77b838ff4ac5d1b2ffbfed3059e4776 Mon Sep 17 00:00:00 2001
+From: Sheldon <sheldon@localhost>
+Date: Wed, 23 Dec 2026 22:24:13 +0100
+Subject: [PATCH 16/17] mt8695-common: sepolicy: label the vendor nodes,
+ partitions and data
+
+There was no device policy at all: every MediaTek and Amazon node was
+plain "device", "proc" or "sysfs", and the partitions were block_device.
+Give them their own types, reuse the AOSP ones where they exist, mark the
+libraries pulled in by gralloc, EGL and Vulkan as same_process_hal_file,
+and allow the AOSP HAL domains the few nodes they were seen using.
+
+The labels of the GPU, TEE and DRM key nodes follow the MediaTek policy of
+LineageOS (android_device_mediatek_sepolicy_vndr).
+
+The device still boots permissive.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ BoardConfigCommon.mk                          |  3 +
+ sepolicy/vendor/device.te                     | 27 ++++++++
+ sepolicy/vendor/file.te                       | 25 +++++++
+ sepolicy/vendor/file_contexts                 | 69 +++++++++++++++++++
+ sepolicy/vendor/genfs_contexts                | 20 ++++++
+ sepolicy/vendor/hal_audio_default.te          |  8 +++
+ .../vendor/hal_graphics_composer_default.te   |  7 ++
+ sepolicy/vendor/hal_health_default.te         |  5 ++
+ sepolicy/vendor/hal_memtrack_default.te       |  6 ++
+ sepolicy/vendor/hal_tv_cec_default.te         |  5 ++
+ .../vendor/hal_wifi_supplicant_default.te     |  5 ++
+ sepolicy/vendor/hwservice.te                  | 14 ++++
+ sepolicy/vendor/hwservice_contexts            | 14 ++++
+ sepolicy/vendor/init.te                       |  5 ++
+ sepolicy/vendor/kernel.te                     |  6 ++
+ sepolicy/vendor/mediacodec.te                 | 15 ++++
+ sepolicy/vendor/property.te                   | 12 ++++
+ sepolicy/vendor/property_contexts             | 15 ++++
+ sepolicy/vendor/system_server.te              |  5 ++
+ sepolicy/vendor/vendor_init.te                |  5 ++
+ sepolicy/vendor/vndservice.te                 |  5 ++
+ sepolicy/vendor/vndservice_contexts           |  5 ++
+ 22 files changed, 281 insertions(+)
+ create mode 100644 sepolicy/vendor/device.te
+ create mode 100644 sepolicy/vendor/file.te
+ create mode 100644 sepolicy/vendor/file_contexts
+ create mode 100644 sepolicy/vendor/genfs_contexts
+ create mode 100644 sepolicy/vendor/hal_audio_default.te
+ create mode 100644 sepolicy/vendor/hal_graphics_composer_default.te
+ create mode 100644 sepolicy/vendor/hal_health_default.te
+ create mode 100644 sepolicy/vendor/hal_memtrack_default.te
+ create mode 100644 sepolicy/vendor/hal_tv_cec_default.te
+ create mode 100644 sepolicy/vendor/hal_wifi_supplicant_default.te
+ create mode 100644 sepolicy/vendor/hwservice.te
+ create mode 100644 sepolicy/vendor/hwservice_contexts
+ create mode 100644 sepolicy/vendor/init.te
+ create mode 100644 sepolicy/vendor/kernel.te
+ create mode 100644 sepolicy/vendor/mediacodec.te
+ create mode 100644 sepolicy/vendor/property.te
+ create mode 100644 sepolicy/vendor/property_contexts
+ create mode 100644 sepolicy/vendor/system_server.te
+ create mode 100644 sepolicy/vendor/vendor_init.te
+ create mode 100644 sepolicy/vendor/vndservice.te
+ create mode 100644 sepolicy/vendor/vndservice_contexts
+
+diff --git a/BoardConfigCommon.mk b/BoardConfigCommon.mk
+index 9160683..ecc03e3 100644
+--- a/BoardConfigCommon.mk
++++ b/BoardConfigCommon.mk
+@@ -86,6 +86,9 @@ TARGET_RECOVERY_FSTAB := $(COMMON_PATH)/rootdir/etc/fstab.mt8695
+ # Screen
+ TARGET_SCREEN_DENSITY := 320
+ 
++# SELinux
++BOARD_VENDOR_SEPOLICY_DIRS += $(COMMON_PATH)/sepolicy/vendor
++
+ # Verified Boot
+ BOARD_AVB_ENABLE := false
+ 
+diff --git a/sepolicy/vendor/device.te b/sepolicy/vendor/device.te
+new file mode 100644
+index 0000000..24880c8
+--- /dev/null
++++ b/sepolicy/vendor/device.te
+@@ -0,0 +1,27 @@
++# SPDX-FileCopyrightText: 2026 Project Sheldon
++# SPDX-License-Identifier: Apache-2.0
++
++# HDMI transmitter, display manager and scaler
++type hdmitx_device, dev_type;
++type mtk_disp_device, dev_type;
++type mdp_device, dev_type;
++
++# DRM primary and control nodes. Not gpu_device: apps only need the render node.
++type dri_device, dev_type;
++
++# Video decoder and its memory arbiter
++type mtk_vcodec_device, dev_type;
++
++# Bluetooth transport and voice data coming from the remote
++type stpbt_device, dev_type;
++type bleremote_audio_device, dev_type;
++
++type mtk_adc_cali_device, dev_type;
++
++# eMMC partitions
++type bootloader_block_device, dev_type;
++type tee_block_device, dev_type;
++type kb_block_device, dev_type;
++type dkb_block_device, dev_type;
++type logo_block_device, dev_type;
++type rpmb_block_device, dev_type;
+diff --git a/sepolicy/vendor/file.te b/sepolicy/vendor/file.te
+new file mode 100644
+index 0000000..8891e39
+--- /dev/null
++++ b/sepolicy/vendor/file.te
+@@ -0,0 +1,25 @@
++# SPDX-FileCopyrightText: 2026 Project Sheldon
++# SPDX-License-Identifier: Apache-2.0
++
++# procfs
++type proc_idme, fs_type, proc_type;
++type proc_last_kmsg, fs_type, proc_type;
++type proc_m4u, fs_type, proc_type;
++type proc_mtk_gpu, fs_type, proc_type;
++type proc_vm_tuning, fs_type, proc_type;
++type proc_wdk, fs_type, proc_type;
++
++# sysfs
++type sysfs_mmc_cid, fs_type, sysfs_type;
++type sysfs_mmc_discard, fs_type, sysfs_type;
++type sysfs_mtk_bw, fs_type, sysfs_type;
++type sysfs_mtk_devinfo, fs_type, sysfs_type;
++
++# debugfs
++type debugfs_mtk_memtrack, fs_type, debugfs_type;
++
++# /data/vendor
++type key_provisioning_vendor_data_file, file_type, data_file_type;
++type mediadrm_vendor_data_file, file_type, data_file_type;
++type playready_vendor_data_file, file_type, data_file_type;
++type securetime_vendor_data_file, file_type, data_file_type;
+diff --git a/sepolicy/vendor/file_contexts b/sepolicy/vendor/file_contexts
+new file mode 100644
+index 0000000..b6cb78b
+--- /dev/null
++++ b/sepolicy/vendor/file_contexts
+@@ -0,0 +1,69 @@
++# SPDX-FileCopyrightText: 2026 Project Sheldon
++# SPDX-License-Identifier: Apache-2.0
++
++# GPU
++/dev/dri                    u:object_r:gpu_device:s0
++/dev/dri/renderD[0-9]+      u:object_r:gpu_device:s0
++/dev/dri/card[0-9]+         u:object_r:dri_device:s0
++/dev/dri/controlD[0-9]+     u:object_r:dri_device:s0
++/dev/pvr_sync               u:object_r:gpu_device:s0
++
++# Display, HDMI, video
++/dev/hdmitx                 u:object_r:hdmitx_device:s0
++/dev/mtk_disp_mgr           u:object_r:mtk_disp_device:s0
++/dev/mdp_device             u:object_r:mdp_device:s0
++/dev/Vcodec                 u:object_r:mtk_vcodec_device:s0
++/dev/Vcodec1                u:object_r:mtk_vcodec_device:s0
++/dev/MTK_SMI                u:object_r:mtk_vcodec_device:s0
++/dev/mtk_vq_mgr             u:object_r:mtk_vcodec_device:s0
++
++# TEE
++/dev/trustzone              u:object_r:tee_device:s0
++/dev/tzmem                  u:object_r:tee_device:s0
++
++# Bluetooth, remote, calibration
++/dev/stpbt                  u:object_r:stpbt_device:s0
++/dev/bleremote_audio        u:object_r:bleremote_audio_device:s0
++/dev/mtk-adc-cali           u:object_r:mtk_adc_cali_device:s0
++
++# Partitions
++/dev/block/platform/soc/(11230000\.mmc/)?by-name/lk         u:object_r:bootloader_block_device:s0
++/dev/block/platform/soc/(11230000\.mmc/)?by-name/tee[12]    u:object_r:tee_block_device:s0
++/dev/block/platform/soc/(11230000\.mmc/)?by-name/boot       u:object_r:boot_block_device:s0
++/dev/block/platform/soc/(11230000\.mmc/)?by-name/recovery   u:object_r:recovery_block_device:s0
++/dev/block/platform/soc/(11230000\.mmc/)?by-name/logo       u:object_r:logo_block_device:s0
++/dev/block/platform/soc/(11230000\.mmc/)?by-name/kb         u:object_r:kb_block_device:s0
++/dev/block/platform/soc/(11230000\.mmc/)?by-name/dkb        u:object_r:dkb_block_device:s0
++/dev/block/platform/soc/(11230000\.mmc/)?by-name/MISC       u:object_r:misc_block_device:s0
++/dev/block/platform/soc/(11230000\.mmc/)?by-name/vendor     u:object_r:system_block_device:s0
++/dev/block/platform/soc/(11230000\.mmc/)?by-name/system     u:object_r:system_block_device:s0
++/dev/block/platform/soc/(11230000\.mmc/)?by-name/cache      u:object_r:cache_block_device:s0
++/dev/block/platform/soc/(11230000\.mmc/)?by-name/userdata   u:object_r:userdata_block_device:s0
++/dev/block/mmcblk0rpmb      u:object_r:rpmb_block_device:s0
++/dev/block/zram0            u:object_r:swap_block_device:s0
++
++# Data
++/data/vendor/key_provisioning(/.*)?    u:object_r:key_provisioning_vendor_data_file:s0
++/data/vendor/mediadrm(/.*)?            u:object_r:mediadrm_vendor_data_file:s0
++/data/vendor/playready(/.*)?           u:object_r:playready_vendor_data_file:s0
++/data/vendor/securetime(/.*)?          u:object_r:securetime_vendor_data_file:s0
++
++# Libraries loaded into client processes by gralloc, EGL and Vulkan
++/(vendor|system/vendor)/lib/hw/gralloc\.mt8695\.so    u:object_r:same_process_hal_file:s0
++/(vendor|system/vendor)/lib/hw/vulkan\.mt8695\.so    u:object_r:same_process_hal_file:s0
++/(vendor|system/vendor)/lib/libmtk_gralloc_common\.so    u:object_r:same_process_hal_file:s0
++/(vendor|system/vendor)/lib/libdrm\.so    u:object_r:same_process_hal_file:s0
++/(vendor|system/vendor)/lib/libIMGegl\.so    u:object_r:same_process_hal_file:s0
++/(vendor|system/vendor)/lib/libsrv_um\.so    u:object_r:same_process_hal_file:s0
++/(vendor|system/vendor)/lib/libusc\.so    u:object_r:same_process_hal_file:s0
++/(vendor|system/vendor)/lib/libglslcompiler\.so    u:object_r:same_process_hal_file:s0
++/(vendor|system/vendor)/lib/libmtk_eglx\.so    u:object_r:same_process_hal_file:s0
++/(vendor|system/vendor)/lib/libion_mtk\.so    u:object_r:same_process_hal_file:s0
++/(vendor|system/vendor)/lib/libtqvalidate\.so    u:object_r:same_process_hal_file:s0
++/(vendor|system/vendor)/lib/libdpframework\.so    u:object_r:same_process_hal_file:s0
++/(vendor|system/vendor)/lib/libgralloc_extra\.so    u:object_r:same_process_hal_file:s0
++/(vendor|system/vendor)/lib/libion_ulit\.so    u:object_r:same_process_hal_file:s0
++/(vendor|system/vendor)/lib/libtz_uree\.so    u:object_r:same_process_hal_file:s0
++/(vendor|system/vendor)/lib/libladder\.so    u:object_r:same_process_hal_file:s0
++/(vendor|system/vendor)/lib/libunwindstack_shim\.so    u:object_r:same_process_hal_file:s0
++/(vendor|system/vendor)/lib/libufwriter\.so    u:object_r:same_process_hal_file:s0
+diff --git a/sepolicy/vendor/genfs_contexts b/sepolicy/vendor/genfs_contexts
+new file mode 100644
+index 0000000..5c9ca1a
+--- /dev/null
++++ b/sepolicy/vendor/genfs_contexts
+@@ -0,0 +1,20 @@
++# SPDX-FileCopyrightText: 2026 Project Sheldon
++# SPDX-License-Identifier: Apache-2.0
++
++genfscon proc /idme                               u:object_r:proc_idme:s0
++genfscon proc /last_kmsg                          u:object_r:proc_last_kmsg:s0
++genfscon proc /m4u                                u:object_r:proc_m4u:s0
++genfscon proc /mtk-gpu                            u:object_r:proc_mtk_gpu:s0
++genfscon proc /sys/vm/dirty_writeback_centisecs   u:object_r:proc_vm_tuning:s0
++genfscon proc /sys/vm/swappiness                  u:object_r:proc_vm_tuning:s0
++genfscon proc /wdk                                u:object_r:proc_wdk:s0
++
++genfscon sysfs /bus/platform/drivers/mem_bw_ctrl/concurrency_scenario    u:object_r:sysfs_mtk_bw:s0
++genfscon sysfs /devices/platform/extcon_iddig/extcon                     u:object_r:sysfs_extcon:s0
++genfscon sysfs /devices/platform/soc/11230000.mmc/mmc_host/mmc0/mmc0:0001/cid    u:object_r:sysfs_mmc_cid:s0
++genfscon sysfs /devices/platform/soc/11230000.mmc/mmc_host/mmc0/mmc0:0001/block/mmcblk0/queue/discard_max_bytes    u:object_r:sysfs_mmc_discard:s0
++genfscon sysfs /devices/virtual/thermal                                  u:object_r:sysfs_thermal:s0
++genfscon sysfs /firmware/devicetree/base/chosen/atag,devinfo             u:object_r:sysfs_mtk_devinfo:s0
++
++genfscon debugfs /ion/heaps/ion_mm_heap    u:object_r:debugfs_mtk_memtrack:s0
++genfscon debugfs /pvr/driver_stats         u:object_r:debugfs_mtk_memtrack:s0
+diff --git a/sepolicy/vendor/hal_audio_default.te b/sepolicy/vendor/hal_audio_default.te
+new file mode 100644
+index 0000000..2350682
+--- /dev/null
++++ b/sepolicy/vendor/hal_audio_default.te
+@@ -0,0 +1,8 @@
++# SPDX-FileCopyrightText: 2026 Project Sheldon
++# SPDX-License-Identifier: Apache-2.0
++
++allow hal_audio_default { bleremote_audio_device hdmitx_device }:chr_file rw_file_perms;
++vndbinder_use(hal_audio_default)
++add_service(hal_audio_default, audio_sync_vndservice)
++
++get_prop(hal_audio_default, vendor_audio_config_prop)
+diff --git a/sepolicy/vendor/hal_graphics_composer_default.te b/sepolicy/vendor/hal_graphics_composer_default.te
+new file mode 100644
+index 0000000..4382ef5
+--- /dev/null
++++ b/sepolicy/vendor/hal_graphics_composer_default.te
+@@ -0,0 +1,7 @@
++# SPDX-FileCopyrightText: 2026 Project Sheldon
++# SPDX-License-Identifier: Apache-2.0
++
++allow hal_graphics_composer_default { mdp_device mtk_disp_device }:chr_file rw_file_perms;
++allow hal_graphics_composer_default self:netlink_kobject_uevent_socket create_socket_perms_no_ioctl;
++hal_client_domain(hal_graphics_composer_default, hal_graphics_allocator)
++vndbinder_use(hal_graphics_composer_default)
+diff --git a/sepolicy/vendor/hal_health_default.te b/sepolicy/vendor/hal_health_default.te
+new file mode 100644
+index 0000000..6829be3
+--- /dev/null
++++ b/sepolicy/vendor/hal_health_default.te
+@@ -0,0 +1,5 @@
++# SPDX-FileCopyrightText: 2026 Project Sheldon
++# SPDX-License-Identifier: Apache-2.0
++
++# Battery of the Bluetooth remote
++r_dir_file(hal_health_default, sysfs_uhid)
+diff --git a/sepolicy/vendor/hal_memtrack_default.te b/sepolicy/vendor/hal_memtrack_default.te
+new file mode 100644
+index 0000000..359a51c
+--- /dev/null
++++ b/sepolicy/vendor/hal_memtrack_default.te
+@@ -0,0 +1,6 @@
++# SPDX-FileCopyrightText: 2026 Project Sheldon
++# SPDX-License-Identifier: Apache-2.0
++
++allow hal_memtrack_default debugfs_mtk_memtrack:file r_file_perms;
++
++get_prop(hal_memtrack_default, vendor_memtrack_config_prop)
+diff --git a/sepolicy/vendor/hal_tv_cec_default.te b/sepolicy/vendor/hal_tv_cec_default.te
+new file mode 100644
+index 0000000..a21fa50
+--- /dev/null
++++ b/sepolicy/vendor/hal_tv_cec_default.te
+@@ -0,0 +1,5 @@
++# SPDX-FileCopyrightText: 2026 Project Sheldon
++# SPDX-License-Identifier: Apache-2.0
++
++allow hal_tv_cec_default hdmitx_device:chr_file rw_file_perms;
++allow hal_tv_cec_default self:netlink_kobject_uevent_socket create_socket_perms_no_ioctl;
+diff --git a/sepolicy/vendor/hal_wifi_supplicant_default.te b/sepolicy/vendor/hal_wifi_supplicant_default.te
+new file mode 100644
+index 0000000..d084647
+--- /dev/null
++++ b/sepolicy/vendor/hal_wifi_supplicant_default.te
+@@ -0,0 +1,5 @@
++# SPDX-FileCopyrightText: 2026 Project Sheldon
++# SPDX-License-Identifier: Apache-2.0
++
++get_prop(hal_wifi_supplicant_default, vendor_wifi_config_prop)
++add_hwservice(hal_wifi_supplicant_default, hal_fireos_fastconnect_hwservice)
+diff --git a/sepolicy/vendor/hwservice.te b/sepolicy/vendor/hwservice.te
+new file mode 100644
+index 0000000..8fcef7c
+--- /dev/null
++++ b/sepolicy/vendor/hwservice.te
+@@ -0,0 +1,14 @@
++# SPDX-FileCopyrightText: 2026 Project Sheldon
++# SPDX-License-Identifier: Apache-2.0
++
++type hal_fireos_dha_hwservice, hwservice_manager_type, protected_hwservice;
++type hal_fireos_drmprov_hwservice, hwservice_manager_type, protected_hwservice;
++type hal_fireos_fastconnect_hwservice, hwservice_manager_type, protected_hwservice;
++type hal_fireos_hdcp_hwservice, hwservice_manager_type, protected_hwservice;
++type hal_fireos_hdmitxinfo_hwservice, hwservice_manager_type, protected_hwservice;
++type hal_fireos_idme_hwservice, hwservice_manager_type, protected_hwservice;
++type hal_fireos_localtime_hwservice, hwservice_manager_type, protected_hwservice;
++type hal_fireos_networkpower_hwservice, hwservice_manager_type, protected_hwservice;
++type hal_fireos_thermal_hwservice, hwservice_manager_type, protected_hwservice;
++type hal_mtk_hdmi_hwservice, hwservice_manager_type, protected_hwservice;
++type hal_mtk_keymanage_hwservice, hwservice_manager_type, protected_hwservice;
+diff --git a/sepolicy/vendor/hwservice_contexts b/sepolicy/vendor/hwservice_contexts
+new file mode 100644
+index 0000000..23b916a
+--- /dev/null
++++ b/sepolicy/vendor/hwservice_contexts
+@@ -0,0 +1,14 @@
++# SPDX-FileCopyrightText: 2026 Project Sheldon
++# SPDX-License-Identifier: Apache-2.0
++
++fireos.hardware.amazonthermal::IAmazonThermal              u:object_r:hal_fireos_thermal_hwservice:s0
++fireos.hardware.connectivity::IFastConnect                 u:object_r:hal_fireos_fastconnect_hwservice:s0
++fireos.hardware.connectivity.networkpower::INetworkPower   u:object_r:hal_fireos_networkpower_hwservice:s0
++fireos.hardware.drmprov::IDrmprov                          u:object_r:hal_fireos_drmprov_hwservice:s0
++fireos.hardware.fireosdha::IFireOsDha                      u:object_r:hal_fireos_dha_hwservice:s0
++fireos.hardware.hdcp::IAmazonHdcp                          u:object_r:hal_fireos_hdcp_hwservice:s0
++fireos.hardware.hdmitxinfo::IHdmiTxInfo                    u:object_r:hal_fireos_hdmitxinfo_hwservice:s0
++fireos.hardware.idme::IIdme                                u:object_r:hal_fireos_idme_hwservice:s0
++fireos.hardware.localtime::ILocalTime                      u:object_r:hal_fireos_localtime_hwservice:s0
++vendor.mediatek.hardware.hdmi::IMtkHdmiService             u:object_r:hal_mtk_hdmi_hwservice:s0
++vendor.mediatek.hardware.keymanage::IKeymanage             u:object_r:hal_mtk_keymanage_hwservice:s0
+diff --git a/sepolicy/vendor/init.te b/sepolicy/vendor/init.te
+new file mode 100644
+index 0000000..f96ec07
+--- /dev/null
++++ b/sepolicy/vendor/init.te
+@@ -0,0 +1,5 @@
++# SPDX-FileCopyrightText: 2026 Project Sheldon
++# SPDX-License-Identifier: Apache-2.0
++
++allow init proc_last_kmsg:file { getattr setattr };
++allow init sysfs_mmc_discard:file { getattr setattr w_file_perms };
+diff --git a/sepolicy/vendor/kernel.te b/sepolicy/vendor/kernel.te
+new file mode 100644
+index 0000000..4f387d2
+--- /dev/null
++++ b/sepolicy/vendor/kernel.te
+@@ -0,0 +1,6 @@
++# SPDX-FileCopyrightText: 2026 Project Sheldon
++# SPDX-License-Identifier: Apache-2.0
++
++# The Wi-Fi driver reads its address from IDME
++allow kernel proc_idme:dir search;
++allow kernel proc_idme:file r_file_perms;
+diff --git a/sepolicy/vendor/mediacodec.te b/sepolicy/vendor/mediacodec.te
+new file mode 100644
+index 0000000..ff90f29
+--- /dev/null
++++ b/sepolicy/vendor/mediacodec.te
+@@ -0,0 +1,15 @@
++# SPDX-FileCopyrightText: 2026 Project Sheldon
++# SPDX-License-Identifier: Apache-2.0
++
++allow mediacodec mtk_vcodec_device:chr_file rw_file_perms;
++
++# Secure video path
++allow mediacodec tee_device:chr_file rw_file_perms;
++
++allow mediacodec proc_m4u:file r_file_perms;
++allow mediacodec proc_mtk_gpu:dir search;
++allow mediacodec proc_mtk_gpu:file rw_file_perms;
++allow mediacodec sysfs_mtk_bw:file rw_file_perms;
++allow mediacodec sysfs_mtk_devinfo:file r_file_perms;
++
++set_prop(mediacodec, vendor_mtk_omx_prop)
+diff --git a/sepolicy/vendor/property.te b/sepolicy/vendor/property.te
+new file mode 100644
+index 0000000..a52c4fb
+--- /dev/null
++++ b/sepolicy/vendor/property.te
+@@ -0,0 +1,12 @@
++# SPDX-FileCopyrightText: 2026 Project Sheldon
++# SPDX-License-Identifier: Apache-2.0
++
++vendor_internal_prop(vendor_amzn_drm_prop)
++vendor_internal_prop(vendor_amzn_xo_prop)
++vendor_internal_prop(vendor_audio_config_prop)
++vendor_internal_prop(vendor_bdaddr_prop)
++vendor_internal_prop(vendor_memtrack_config_prop)
++vendor_internal_prop(vendor_mtk_hdmi_prop)
++vendor_internal_prop(vendor_mtk_omx_prop)
++vendor_internal_prop(vendor_rpmb_prop)
++vendor_internal_prop(vendor_wifi_config_prop)
+diff --git a/sepolicy/vendor/property_contexts b/sepolicy/vendor/property_contexts
+new file mode 100644
+index 0000000..ba4a932
+--- /dev/null
++++ b/sepolicy/vendor/property_contexts
+@@ -0,0 +1,15 @@
++# SPDX-FileCopyrightText: 2026 Project Sheldon
++# SPDX-License-Identifier: Apache-2.0
++
++fos.memtrack.                     u:object_r:vendor_memtrack_config_prop:s0
++mtk.omx.                          u:object_r:vendor_mtk_omx_prop:s0
++persist.vendor.sys.display.       u:object_r:vendor_mtk_hdmi_prop:s0
++persist.vendor.sys.hdmi.          u:object_r:vendor_mtk_hdmi_prop:s0
++persist.service.bdroid.bdaddr     u:object_r:vendor_bdaddr_prop:s0 exact string
++persist.wifi.rssi.thresholds      u:object_r:vendor_wifi_config_prop:s0
++ro.amzn_drm.                      u:object_r:vendor_amzn_drm_prop:s0
++ro.amzn_xo.                       u:object_r:vendor_amzn_xo_prop:s0
++tunnelmode.                       u:object_r:vendor_audio_config_prop:s0
++vendor.amzn_drm.                  u:object_r:vendor_amzn_drm_prop:s0
++vendor.display-size               u:object_r:vendor_mtk_hdmi_prop:s0
++vendor.rpmb.                      u:object_r:vendor_rpmb_prop:s0
+diff --git a/sepolicy/vendor/system_server.te b/sepolicy/vendor/system_server.te
+new file mode 100644
+index 0000000..36b8db2
+--- /dev/null
++++ b/sepolicy/vendor/system_server.te
+@@ -0,0 +1,5 @@
++# SPDX-FileCopyrightText: 2026 Project Sheldon
++# SPDX-License-Identifier: Apache-2.0
++
++# BootReceiver collects the log of the previous boot
++allow system_server proc_last_kmsg:file r_file_perms;
+diff --git a/sepolicy/vendor/vendor_init.te b/sepolicy/vendor/vendor_init.te
+new file mode 100644
+index 0000000..df4a7b6
+--- /dev/null
++++ b/sepolicy/vendor/vendor_init.te
+@@ -0,0 +1,5 @@
++# SPDX-FileCopyrightText: 2026 Project Sheldon
++# SPDX-License-Identifier: Apache-2.0
++
++allow vendor_init { proc_vm_tuning proc_wdk }:file w_file_perms;
++set_prop(vendor_init, vendor_amzn_drm_prop)
+diff --git a/sepolicy/vendor/vndservice.te b/sepolicy/vendor/vndservice.te
+new file mode 100644
+index 0000000..25dfb7a
+--- /dev/null
++++ b/sepolicy/vendor/vndservice.te
+@@ -0,0 +1,5 @@
++# SPDX-FileCopyrightText: 2026 Project Sheldon
++# SPDX-License-Identifier: Apache-2.0
++
++type audio_sync_vndservice, vndservice_manager_type;
++type avsync_vndservice, vndservice_manager_type;
+diff --git a/sepolicy/vendor/vndservice_contexts b/sepolicy/vendor/vndservice_contexts
+new file mode 100644
+index 0000000..2648214
+--- /dev/null
++++ b/sepolicy/vendor/vndservice_contexts
+@@ -0,0 +1,5 @@
++# SPDX-FileCopyrightText: 2026 Project Sheldon
++# SPDX-License-Identifier: Apache-2.0
++
++vendor.AVSyncService         u:object_r:avsync_vndservice:s0
++vendor.audio_syncservice     u:object_r:audio_sync_vndservice:s0
+-- 
+2.53.0
+

@@ -1,0 +1,36 @@
+From bfc6c54a710ca067bba61c1617ebcc16f9902536 Mon Sep 17 00:00:00 2001
+From: Sheldon <sheldon@localhost>
+Date: Tue, 22 Dec 2026 16:57:05 +0100
+Subject: [PATCH] surfaceflinger: optionally ignore hotplug disconnect of the
+ primary display
+
+TV sticks whose only display is HDMI report a disconnect when the sink
+enters standby. Gate behind ro.surface_flinger.ignore_primary_disconnect.
+
+Change-Id: Idac76138d2ee37b0e0023333ce22b33c9d989792
+---
+ services/surfaceflinger/DisplayHardware/HWComposer.cpp | 8 ++++++++
+ 1 file changed, 8 insertions(+)
+
+diff --git a/services/surfaceflinger/DisplayHardware/HWComposer.cpp b/services/surfaceflinger/DisplayHardware/HWComposer.cpp
+index 55ccdef..4e73f4f 100644
+--- a/services/surfaceflinger/DisplayHardware/HWComposer.cpp
++++ b/services/surfaceflinger/DisplayHardware/HWComposer.cpp
+@@ -1198,6 +1198,14 @@ std::optional<DisplayIdentificationInfo> HWComposer::onHotplugConnect(
+ 
+ std::optional<DisplayIdentificationInfo> HWComposer::onHotplugDisconnect(
+         hal::HWDisplayId hwcDisplayId) {
++    // TV devices (e.g. MT8695 Fire TV sticks) report an HDMI disconnect for the
++    // only, primary display when the sink goes to standby. Aborting here kills
++    // SurfaceFlinger and soft-reboots Android, so optionally keep the display.
++    if (hwcDisplayId == mPrimaryHwcDisplayId &&
++        base::GetBoolProperty("ro.surface_flinger.ignore_primary_disconnect", false)) {
++        ALOGW("Ignoring hotplug disconnect of primary display %" PRIu64, hwcDisplayId);
++        return {};
++    }
+     LOG_ALWAYS_FATAL_IF(hwcDisplayId == mPrimaryHwcDisplayId,
+                         "Primary display cannot be disconnected.");
+ 
+-- 
+2.53.0
+

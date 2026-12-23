@@ -1,0 +1,161 @@
+From a19405e02daaea315b25c4ce62e4dc9fcab92f25 Mon Sep 17 00:00:00 2001
+From: Sheldon <sheldon@localhost>
+Date: Wed, 23 Dec 2026 21:18:30 +0100
+Subject: [PATCH] wlan: ais: fail the join instead of panicking when no auth
+ type is left
+
+If the AP deauthenticates us right after auth, JOIN_FAILURE clears
+u4AuthAlg while the assoc request from the supplicant is already on its
+way. The assoc starts a second JOIN with no authentication type, which
+ends in ASSERT(0), i.e. panic("Oops") in this driver.
+
+Give up before touching any state, release the channel and report an
+association timeout, so that the supplicant simply retries.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ .../connectivity/wlan/include/mgmt/ais_fsm.h  |  4 +-
+ .../mediatek/connectivity/wlan/mgmt/ais_fsm.c | 61 ++++++++++++++++---
+ 2 files changed, 54 insertions(+), 11 deletions(-)
+
+diff --git a/drivers/misc/mediatek/connectivity/wlan/include/mgmt/ais_fsm.h b/drivers/misc/mediatek/connectivity/wlan/include/mgmt/ais_fsm.h
+index 6531f71ceca3..6844755855e6 100644
+--- a/drivers/misc/mediatek/connectivity/wlan/include/mgmt/ais_fsm.h
++++ b/drivers/misc/mediatek/connectivity/wlan/include/mgmt/ais_fsm.h
+@@ -363,8 +363,8 @@ void aisFsmInit(IN struct ADAPTER *prAdapter);
+ 
+ void aisFsmUninit(IN struct ADAPTER *prAdapter);
+ 
+-void aisFsmStateInit_JOIN(IN struct ADAPTER *prAdapter,
+-			  struct BSS_DESC *prBssDesc);
++u_int8_t aisFsmStateInit_JOIN(IN struct ADAPTER *prAdapter,
++			      struct BSS_DESC *prBssDesc);
+ 
+ u_int8_t aisFsmStateInit_RetryJOIN(IN struct ADAPTER
+ 				   *prAdapter, IN struct STA_RECORD *prStaRec);
+diff --git a/drivers/misc/mediatek/connectivity/wlan/mgmt/ais_fsm.c b/drivers/misc/mediatek/connectivity/wlan/mgmt/ais_fsm.c
+index 6dc61bf4175b..73960e93800a 100644
+--- a/drivers/misc/mediatek/connectivity/wlan/mgmt/ais_fsm.c
++++ b/drivers/misc/mediatek/connectivity/wlan/mgmt/ais_fsm.c
+@@ -577,11 +577,12 @@ void aisFsmUninit(IN struct ADAPTER *prAdapter)
+  *
+  * @param[in] prBssDesc  The pointer of BSS_DESC_T which is the BSS we will
+  *                       try to join with.
+- * @return (none)
++ * @retval TRUE      JOIN has been started
++ * @retval FALSE     No usable authentication type, nothing has been started
+  */
+ /*----------------------------------------------------------------------------*/
+-void aisFsmStateInit_JOIN(IN struct ADAPTER *prAdapter,
+-			  struct BSS_DESC *prBssDesc)
++u_int8_t aisFsmStateInit_JOIN(IN struct ADAPTER *prAdapter,
++			      struct BSS_DESC *prBssDesc)
+ {
+ 	struct AIS_FSM_INFO *prAisFsmInfo;
+ 	struct BSS_INFO *prAisBssInfo;
+@@ -599,6 +600,27 @@ void aisFsmStateInit_JOIN(IN struct ADAPTER *prAdapter,
+ 
+ 	ASSERT(prBssDesc);
+ 
++#if CFG_SUPPORT_CFG80211_AUTH
++	/* u4AuthAlg is only valid between cfg80211 auth and the end of that
++	 * attempt: JOIN_FAILURE and DISCONNECTING clear it. If the AP rejects
++	 * us right after auth, an assoc request already on its way from the
++	 * supplicant can still start a new JOIN with no auth type left. That
++	 * is a remote-triggerable race, not a driver bug to assert on.
++	 */
++	if (prAisBssInfo->eConnectionState == PARAM_MEDIA_STATE_DISCONNECTED &&
++	    !(prAdapter->prGlueInfo->rWpaInfo.u4AuthAlg &
++	      (AUTH_TYPE_OPEN_SYSTEM | AUTH_TYPE_SHARED_KEY |
++	       AUTH_TYPE_FAST_BSS_TRANSITION
++#if CFG_SUPPORT_SAE
++	       | AUTH_TYPE_SAE
++#endif
++	      ))) {
++		DBGLOG(AIS, WARN,
++		       "JOIN INIT: no auth type (stale assoc?), give up\n");
++		return FALSE;
++	}
++#endif
++
+ 	/* 4 <1> We are going to connect to this BSS. */
+ 	prBssDesc->fgIsConnecting = TRUE;
+ 
+@@ -668,7 +690,7 @@ void aisFsmStateInit_JOIN(IN struct ADAPTER *prAdapter,
+ 			       "JOIN INIT: Auth Algorithm : %d was not supported by JOIN\n",
+ 			       prConnSettings->eAuthMode);
+ 			/* TODO(Kevin): error handling ? */
+-			return;
++			return TRUE;
+ 		}
+ #endif
+ 		/* TODO(tyhsu): Assume that Roaming Auth Type
+@@ -777,7 +799,7 @@ void aisFsmStateInit_JOIN(IN struct ADAPTER *prAdapter,
+ 	if (!prJoinReqMsg) {
+ 
+ 		ASSERT(0);	/* Can't trigger SAA FSM */
+-		return;
++		return TRUE;
+ 	}
+ 
+ 	prJoinReqMsg->rMsgHdr.eMsgId = MID_AIS_SAA_FSM_START;
+@@ -796,6 +818,8 @@ void aisFsmStateInit_JOIN(IN struct ADAPTER *prAdapter,
+ #endif
+ 	mboxSendMsg(prAdapter, MBOX_ID_0, (struct MSG_HDR *)prJoinReqMsg,
+ 		    MSG_SEND_METHOD_BUF);
++
++	return TRUE;
+ }				/* end of aisFsmInit_JOIN() */
+ 
+ /*----------------------------------------------------------------------------*/
+@@ -2149,8 +2173,24 @@ void aisFsmSteps(IN struct ADAPTER *prAdapter, enum ENUM_AIS_STATE eNextState)
+ 			break;
+ 
+ 		case AIS_STATE_JOIN:
+-			aisFsmStateInit_JOIN(prAdapter,
+-					     prAisFsmInfo->prTargetBssDesc);
++			if (!aisFsmStateInit_JOIN(prAdapter,
++					prAisFsmInfo->prTargetBssDesc)) {
++				/* Same cleanup as a failed join, which
++				 * normally happens on the SAA completion
++				 */
++				aisFsmReleaseCh(prAdapter);
++				cnmTimerStopTimer(prAdapter,
++					&prAisFsmInfo->rJoinTimeoutTimer);
++				prAisFsmInfo->fgIsInfraChannelFinished = TRUE;
++
++				/* Report ASSOC_TIMEOUT, not a silent abort,
++				 * so that the supplicant retries at once
++				 */
++				prConnSettings->fgIsDisconnectedByNonRequest =
++					FALSE;
++				eNextState = AIS_STATE_JOIN_FAILURE;
++				fgIsTransition = TRUE;
++			}
+ 			break;
+ 
+ 		case AIS_STATE_JOIN_FAILURE:
+@@ -5092,6 +5132,11 @@ void aisFsmRunEventChGrant(IN struct ADAPTER *prAdapter,
+ 		 ** so no pmkid will be passed to driver, so we no need
+ 		 ** to wait pmkid anyway.
+ 		 */
++		/* Set before entering JOIN: a join that gives up at once releases
++		 * the channel again
++		 */
++		prAisFsmInfo->fgIsChannelGranted = TRUE;
++
+ 		if (!prAdapter->rWifiVar.rConnSettings.fgOkcPmksaReady ||
+ 		    (rsnSearchPmkidEntry
+ 		     (prAdapter, prAisFsmInfo->prTargetBssDesc->aucBSSID,
+@@ -5099,8 +5144,6 @@ void aisFsmRunEventChGrant(IN struct ADAPTER *prAdapter,
+ 		     && prAdapter->rWifiVar.
+ 		     rAisSpecificBssInfo.arPmkidCache[u4Entry].fgPmkidExist))
+ 			aisFsmSteps(prAdapter, AIS_STATE_JOIN);
+-
+-		prAisFsmInfo->fgIsChannelGranted = TRUE;
+ 	} else if (prAisFsmInfo->eCurrentState ==
+ 		   AIS_STATE_REQ_REMAIN_ON_CHANNEL
+ 		   && prAisFsmInfo->ucSeqNumOfChReq == ucTokenID) {
+-- 
+2.53.0
+

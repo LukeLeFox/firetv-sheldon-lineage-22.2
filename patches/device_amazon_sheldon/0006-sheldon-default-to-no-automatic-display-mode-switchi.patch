@@ -1,0 +1,25 @@
+From ee43bfa5201a1eeabd4a5b78f3656f1596ac7c94 Mon Sep 17 00:00:00 2001
+From: Sheldon <sheldon@localhost>
+Date: Tue, 22 Dec 2026 18:07:33 +0100
+Subject: [PATCH] sheldon: default to no automatic display mode switching
+
+---
+ device.mk | 5 +++++
+ 1 file changed, 5 insertions(+)
+
+diff --git a/device.mk b/device.mk
+index 90b27a3..1638869 100644
+--- a/device.mk
++++ b/device.mk
+@@ -32,3 +32,8 @@ PRODUCT_SHIPPING_API_LEVEL := 28
+ 
+ # Inherit the proprietary files
+ $(call inherit-product-if-exists, vendor/amazon/sheldon/sheldon-vendor.mk)
++
++# Display: HDMI refresh-rate switches are never seamless on this stick (the
++# HWC puts every 1080p rate in one config group); don't auto-switch (0 = NONE)
++PRODUCT_SYSTEM_PROPERTIES += \
++    ro.display.default_mode_switching_type=0
+-- 
+2.53.0
+

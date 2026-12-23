@@ -1,0 +1,67 @@
+From 2fa8e4bf15b7c295e5c0cf4fd6e12d022c03efef Mon Sep 17 00:00:00 2001
+From: Sheldon <sheldon@localhost>
+Date: Mon, 21 Dec 2026 14:42:34 +0100
+Subject: [PATCH 3/5] refcount: add minimal refcount_t shim for backported BTF
+
+kernel/bpf/btf.c (backport) includes <linux/refcount.h>, introduced in
+Linux 4.11. Provide only the API it uses, on top of atomic_t. No
+saturation semantics: build enabler, not hardening.
+---
+ include/linux/refcount.h | 45 ++++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 45 insertions(+)
+ create mode 100644 include/linux/refcount.h
+
+diff --git a/include/linux/refcount.h b/include/linux/refcount.h
+new file mode 100644
+index 00000000..5b2c9ba2
+--- /dev/null
++++ b/include/linux/refcount.h
+@@ -0,0 +1,45 @@
++#ifndef _LINUX_REFCOUNT_H
++#define _LINUX_REFCOUNT_H
++/*
++ * Minimal refcount_t compatibility shim for a Linux 4.4 tree (Project Sheldon).
++ *
++ * Upstream refcount_t (Linux 4.11+) saturates instead of wrapping. This shim
++ * keeps the API used by the backported kernel/bpf/btf.c and warns on
++ * increment-from-zero and underflow, but does NOT implement saturation.
++ * It is a build enabler, not a hardening feature.
++ */
++#include <linux/atomic.h>
++#include <linux/bug.h>
++#include <linux/compiler.h>
++
++typedef struct refcount_struct {
++	atomic_t refs;
++} refcount_t;
++
++#define REFCOUNT_INIT(n)	{ .refs = ATOMIC_INIT(n), }
++
++static inline void refcount_set(refcount_t *r, unsigned int n)
++{
++	atomic_set(&r->refs, n);
++}
++
++static inline unsigned int refcount_read(const refcount_t *r)
++{
++	return atomic_read(&r->refs);
++}
++
++static inline void refcount_inc(refcount_t *r)
++{
++	WARN_ONCE(atomic_inc_return(&r->refs) <= 1,
++		  "refcount_t: increment on 0; use-after-free.\n");
++}
++
++static inline bool refcount_dec_and_test(refcount_t *r)
++{
++	int v = atomic_dec_return(&r->refs);
++
++	WARN_ONCE(v < 0, "refcount_t: underflow; use-after-free.\n");
++	return v == 0;
++}
++
++#endif /* _LINUX_REFCOUNT_H */
+-- 
+2.53.0
+

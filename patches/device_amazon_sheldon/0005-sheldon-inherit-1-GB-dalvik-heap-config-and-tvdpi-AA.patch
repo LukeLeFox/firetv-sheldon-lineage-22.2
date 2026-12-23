@@ -1,0 +1,30 @@
+From b04641fdc1eae14598458183cd9efd59a0c329b7 Mon Sep 17 00:00:00 2001
+From: Sheldon <sheldon@localhost>
+Date: Tue, 22 Dec 2026 17:11:18 +0100
+Subject: [PATCH] sheldon: inherit 1 GB dalvik heap config and tvdpi AAPT
+ preference
+
+---
+ device.mk | 6 ++++++
+ 1 file changed, 6 insertions(+)
+
+diff --git a/device.mk b/device.mk
+index 3f0c616..90b27a3 100644
+--- a/device.mk
++++ b/device.mk
+@@ -6,6 +6,12 @@
+ # Inherit from mt8695-common
+ $(call inherit-product, device/amazon/mt8695-common/mt8695.mk)
+ 
++# Dalvik heap (1 GB RAM class, as in the LOS 20 tree); without it the
++# growth limit defaults to 16 MB and apps such as SmartTube hit OOM
++$(call inherit-product, frameworks/native/build/phone-xhdpi-1024-dalvik-heap.mk)
++
++PRODUCT_AAPT_PREF_CONFIG := tvdpi
++
+ # Soong
+ PRODUCT_SOONG_NAMESPACES += \
+     $(LOCAL_PATH)
+-- 
+2.53.0
+

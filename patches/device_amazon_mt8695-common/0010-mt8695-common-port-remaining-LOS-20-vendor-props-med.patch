@@ -1,0 +1,63 @@
+From 8c831076cca0b8694e7a6f1aaa2cf815fb0aedca Mon Sep 17 00:00:00 2001
+From: Sheldon <sheldon@localhost>
+Date: Tue, 22 Dec 2026 17:13:21 +0100
+Subject: [PATCH] mt8695-common: port remaining LOS 20 vendor props (media, PQ,
+ LMK, SF, Wi-Fi)
+
+---
+ vendor.prop | 42 ++++++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 42 insertions(+)
+
+diff --git a/vendor.prop b/vendor.prop
+index cd37ab7..737f20b 100644
+--- a/vendor.prop
++++ b/vendor.prop
+@@ -63,3 +63,45 @@ ro.surface_flinger.ignore_primary_disconnect=true
+ 
+ # Legacy vendor HALs (e.g. wifi@1.0-service-mediatek) trip fdsan aborts
+ debug.fdsan=warn_once
++
++# Ported from the LOS 20 sheldon vendor.prop (Project Sheldon M3)
++dalvik.vm.dex2oat-minidebuginfo=false
++dalvik.vm.madvise-random=true
++dalvik.vm.minidebuginfo=false
++debug.renderengine.backend=threaded
++debug.sf.disable_client_composition_cache=1
++debug.sf.early.app.duration=20000000
++debug.sf.earlyGl.app.duration=20000000
++debug.sf.earlyGl.sf.duration=27600000
++debug.sf.early.sf.duration=27600000
++debug.sf.enable_transaction_tracing=false
++debug.sf.hwc.min.duration=17000000
++debug.sf.late.app.duration=20000000
++debug.sf.late.sf.duration=27600000
++debug.sf.layer_caching_active_layer_timeout_ms=1000
++debug.sf.predict_hwc_composition_strategy=0
++debug.sf.use_phase_offsets_as_durations=1
++debug.stagefright.ccodec=0
++media.stagefright.thumbnail.prefer_hw_codecs=true
++persist.wifi.rssi.thresholds=-85,-80,-73,-69
++ro.amazon.sys.fbs-size=1920x1080
++ro.hw_timeout_multiplier=6
++ro.lmk.kill_heaviest_task=true
++ro.lmk.kill_timeout_ms=100
++ro.lmk.log_stats=false
++ro.lmk.upgrade_pressure=60
++ro.lmk.use_minfree_levels=true
++ro.lmk.use_new_strategy=true
++ro.mtk_sec_video_path_support=1
++ro.opengles.version=196610
++ro.vendor.mtk.omx.vdec.di=1
++ro.vendor.mtk_pq_color_mode=1
++ro.vendor.mtk_pq_support=2
++ro.vendor.mtk_sec_video_path_support=1
++ro.vendor.nrdp.audio.mixer.buffersize=2048
++ro.vendor.nrdp.modelgroup=FIRETVSTICK2020
++ro.vendor.nrdp.validation=ninja_7
++service.sf.prime_shader_cache=0
++vendor.mtk.vdec.waitkeyframeforplay=1
++wifi.interface=wlan0
++zygote.critical_window.minute=10
+-- 
+2.53.0
+

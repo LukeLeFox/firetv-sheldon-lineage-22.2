@@ -1,0 +1,37 @@
+From fc0a4b24507fc8e22ac13615f70ac083a2f8f159 Mon Sep 17 00:00:00 2001
+From: Sheldon <sheldon@localhost>
+Date: Tue, 22 Dec 2026 13:15:50 +0100
+Subject: [PATCH] Bluetooth: no random address with public policy on IRK update
+
+With own_address_type.enabled=false the GD address manager uses
+USE_PUBLIC_ADDRESS while the stack still has LE privacy enabled, so
+update_irk() called set_random_address() and hit 'Invalid address
+policy!' (abort loop of com.android.bluetooth on sheldon). Skip it for
+the public policy.
+
+Change-Id: I45e0fde8d334700cbb6ee37c4dfc6d8ad008f963
+---
+ system/gd/hci/le_address_manager.cc | 7 +++++++
+ 1 file changed, 7 insertions(+)
+
+diff --git a/system/gd/hci/le_address_manager.cc b/system/gd/hci/le_address_manager.cc
+index bddbcaf..2efec50 100644
+--- a/system/gd/hci/le_address_manager.cc
++++ b/system/gd/hci/le_address_manager.cc
+@@ -453,6 +453,13 @@ void LeAddressManager::schedule_rotate_random_address() {
+ }
+ 
+ void LeAddressManager::set_random_address() {
++  if (address_policy_ == AddressPolicy::USE_PUBLIC_ADDRESS) {
++    /* Project Sheldon: with own_address_type.enabled=false the host keeps LE
++     * privacy (IRK, resolving list) but initiates with the public address;
++     * an IRK update must not try to program a random address. */
++    log::info("Public address policy, not setting a random address");
++    return;
++  }
+   if (address_policy_ != AddressPolicy::USE_RESOLVABLE_ADDRESS &&
+       address_policy_ != AddressPolicy::USE_NON_RESOLVABLE_ADDRESS) {
+     log::fatal("Invalid address policy!");
+-- 
+2.53.0
+

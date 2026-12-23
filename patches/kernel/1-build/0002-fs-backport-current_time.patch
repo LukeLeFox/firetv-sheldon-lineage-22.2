@@ -1,0 +1,48 @@
+From f33e0a8294c65e372cd2a3a41b24ff40bcdb2f5f Mon Sep 17 00:00:00 2001
+From: Sheldon <sheldon@localhost>
+Date: Mon, 21 Dec 2026 14:42:33 +0100
+Subject: [PATCH 2/5] fs: backport current_time()
+
+Needed by the backported kernel/bpf/inode.c. Implemented on top of the 4.4
+current_fs_time(); same semantics as upstream 3cd886666ff1 (Linux 4.9).
+---
+ fs/inode.c         | 13 +++++++++++++
+ include/linux/fs.h |  1 +
+ 2 files changed, 14 insertions(+)
+
+diff --git a/fs/inode.c b/fs/inode.c
+index fc5f54f9..c1c217c7 100644
+--- a/fs/inode.c
++++ b/fs/inode.c
+@@ -2055,3 +2055,16 @@ void inode_nohighmem(struct inode *inode)
+ 	mapping_set_gfp_mask(inode->i_mapping, GFP_USER);
+ }
+ EXPORT_SYMBOL(inode_nohighmem);
++
++/**
++ * current_time - Return FS time
++ * @inode: inode.
++ *
++ * Backport of the Linux 4.9 helper (commit 3cd886666ff1) on top of the 4.4
++ * current_fs_time(), which already truncates to the fs time granularity.
++ */
++struct timespec current_time(struct inode *inode)
++{
++	return current_fs_time(inode->i_sb);
++}
++EXPORT_SYMBOL(current_time);
+diff --git a/include/linux/fs.h b/include/linux/fs.h
+index e5f10ccf..de26b47e 100644
+--- a/include/linux/fs.h
++++ b/include/linux/fs.h
+@@ -1457,6 +1457,7 @@ struct super_block {
+ };
+ 
+ extern struct timespec current_fs_time(struct super_block *sb);
++extern struct timespec current_time(struct inode *inode);
+ 
+ /*
+  * Snapshotting support.
+-- 
+2.53.0
+

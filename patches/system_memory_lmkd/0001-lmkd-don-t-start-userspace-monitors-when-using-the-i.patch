@@ -1,0 +1,36 @@
+From f13338a031860120042ff9fac055336b16cf79bf Mon Sep 17 00:00:00 2001
+From: Sheldon <sheldon@localhost>
+Date: Tue, 22 Dec 2026 21:20:32 +0100
+Subject: [PATCH] lmkd: don't start userspace monitors when using the in-kernel
+ LMK
+
+LMK_START_MONITORING (sent after boot) called init_monitors() even in
+in-kernel mode, registering vmpressure handlers next to the kernel
+lowmemorykiller. On 4.4 kernels zoneinfo has no per-node stats, so every
+event logged 'zoneinfo parse error' / 'Failed to get free memory!'.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Change-Id: I145216cdbce2cab1543eb9ed4381e99a708b5c79
+---
+ lmkd.cpp | 5 +++++
+ 1 file changed, 5 insertions(+)
+
+diff --git a/lmkd.cpp b/lmkd.cpp
+index 54129c7..9f684a0 100644
+--- a/lmkd.cpp
++++ b/lmkd.cpp
+@@ -1602,6 +1602,11 @@ static void ctrl_command_handler(int dsock_idx) {
+         // Registration is needed only if it was skipped earlier.
+         if (monitors_initialized)
+             return;
++        // With the in-kernel lowmemorykiller the kernel does the killing and
++        // lmkd only programs minfree/adj: userspace vmpressure/PSI monitors must
++        // not be started (on 4.4 kernels they also cannot parse /proc/zoneinfo).
++        if (use_inkernel_interface)
++            return;
+         if (!property_get_bool("sys.boot_completed", false)) {
+             ALOGE("LMK_START_MONITORING cannot be handled before boot completed");
+             return;
+-- 
+2.53.0
+

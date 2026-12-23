@@ -1,0 +1,60 @@
+From 00498ff38250dd60225fce0546be8707bb954906 Mon Sep 17 00:00:00 2001
+From: Sheldon <sheldon@localhost>
+Date: Mon, 21 Dec 2026 16:52:25 +0100
+Subject: [PATCH 1/4] rtmutex: Use waiter::task instead of current in
+ remove_waiter()
+
+Backport of upstream 3bfdc63936dd4773109b7b8c280c0f3b5ae7d349 to 4.4
+(scoped_guard replaced by raw_spin_lock/unlock). Fixes CVE-2026-43499
+("GhostLock"): when remove_waiter() is reached from
+rt_mutex_start_proxy_lock() (futex requeue-PI), waiter->task is not current,
+so dequeuing and clearing pi_blocked_on on current left a stale
+pi_blocked_on on the real waiter (use-after-free).
+
+Fixes: 8161239a8bcc ("rtmutex: Simplify PI algorithm and make highest prio task get lock")
+Project Sheldon M2 security backport.
+---
+ kernel/locking/rtmutex.c | 11 +++++++----
+ 1 file changed, 7 insertions(+), 4 deletions(-)
+
+diff --git a/kernel/locking/rtmutex.c b/kernel/locking/rtmutex.c
+index ad352c1e23fa..4d757a7c9541 100644
+--- a/kernel/locking/rtmutex.c
++++ b/kernel/locking/rtmutex.c
+@@ -1070,18 +1070,21 @@ static void mark_wakeup_next_waiter(struct wake_q_head *wake_q,
+  *
+  * Must be called with lock->wait_lock held and interrupts disabled. I must
+  * have just failed to try_to_take_rt_mutex().
++ *
++ * When invoked from rt_mutex_start_proxy_lock() waiter::task != current !
+  */
+ static void remove_waiter(struct rt_mutex *lock,
+ 			  struct rt_mutex_waiter *waiter)
+ {
+ 	bool is_top_waiter = (waiter == rt_mutex_top_waiter(lock));
+ 	struct task_struct *owner = rt_mutex_owner(lock);
++	struct task_struct *waiter_task = waiter->task;
+ 	struct rt_mutex *next_lock;
+ 
+-	raw_spin_lock(&current->pi_lock);
++	raw_spin_lock(&waiter_task->pi_lock);
+ 	rt_mutex_dequeue(lock, waiter);
+-	current->pi_blocked_on = NULL;
+-	raw_spin_unlock(&current->pi_lock);
++	waiter_task->pi_blocked_on = NULL;
++	raw_spin_unlock(&waiter_task->pi_lock);
+ 
+ 	/*
+ 	 * Only update priority if the waiter was the highest priority
+@@ -1117,7 +1120,7 @@ static void remove_waiter(struct rt_mutex *lock,
+ 	raw_spin_unlock_irq(&lock->wait_lock);
+ 
+ 	rt_mutex_adjust_prio_chain(owner, RT_MUTEX_MIN_CHAINWALK, lock,
+-				   next_lock, NULL, current);
++				   next_lock, NULL, waiter_task);
+ 
+ 	raw_spin_lock_irq(&lock->wait_lock);
+ }
+-- 
+2.53.0
+

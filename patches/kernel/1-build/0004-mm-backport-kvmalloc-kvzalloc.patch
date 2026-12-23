@@ -1,0 +1,74 @@
+From 5a6a9e8438f15a154deec4003c5326b1114fd37d Mon Sep 17 00:00:00 2001
+From: Sheldon <sheldon@localhost>
+Date: Mon, 21 Dec 2026 14:43:38 +0100
+Subject: [PATCH 4/5] mm: backport kvmalloc()/kvzalloc()
+
+Needed by the backported kernel/bpf/btf.c. Same allocation policy as
+upstream a7c3e901a46f (Linux 4.12): kmalloc first, vmalloc fallback.
+---
+ include/linux/mm.h | 13 +++++++++++++
+ mm/util.c          | 24 ++++++++++++++++++++++++
+ 2 files changed, 37 insertions(+)
+
+diff --git a/include/linux/mm.h b/include/linux/mm.h
+index 0a47fdf2..31fa5176 100644
+--- a/include/linux/mm.h
++++ b/include/linux/mm.h
+@@ -413,6 +413,19 @@ static inline int is_vmalloc_or_module_addr(const void *x)
+ #endif
+ 
+ extern void kvfree(const void *addr);
++extern void *kvmalloc_node(size_t size, gfp_t flags, int node);
++static inline void *kvmalloc(size_t size, gfp_t flags)
++{
++	return kvmalloc_node(size, flags, NUMA_NO_NODE);
++}
++static inline void *kvzalloc_node(size_t size, gfp_t flags, int node)
++{
++	return kvmalloc_node(size, flags | __GFP_ZERO, node);
++}
++static inline void *kvzalloc(size_t size, gfp_t flags)
++{
++	return kvmalloc(size, flags | __GFP_ZERO);
++}
+ 
+ static inline void compound_lock(struct page *page)
+ {
+diff --git a/mm/util.c b/mm/util.c
+index 002fad48..3f2e1794 100644
+--- a/mm/util.c
++++ b/mm/util.c
+@@ -355,6 +355,30 @@ void kvfree(const void *addr)
+ }
+ EXPORT_SYMBOL(kvfree);
+ 
++/*
++ * Backport of kvmalloc_node() (Linux 4.12, commit a7c3e901a46f). Attempts a
++ * physically contiguous allocation first and falls back to vmalloc. Like
++ * upstream, only GFP_KERNEL compatible flags are supported.
++ */
++void *kvmalloc_node(size_t size, gfp_t flags, int node)
++{
++	gfp_t kmalloc_flags = flags;
++	void *ret;
++
++	WARN_ON_ONCE((flags & GFP_KERNEL) != GFP_KERNEL);
++
++	if (size > PAGE_SIZE)
++		kmalloc_flags |= __GFP_NOWARN | __GFP_NORETRY;
++
++	ret = kmalloc_node(size, kmalloc_flags, node);
++	if (ret || size <= PAGE_SIZE)
++		return ret;
++
++	return __vmalloc_node_flags_caller(size, node, flags | __GFP_HIGHMEM,
++					   __builtin_return_address(0));
++}
++EXPORT_SYMBOL(kvmalloc_node);
++
+ static inline void *__page_rmapping(struct page *page)
+ {
+ 	unsigned long mapping;
+-- 
+2.53.0
+

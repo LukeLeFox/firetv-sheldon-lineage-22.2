@@ -1,0 +1,43 @@
+From 18c4cf2277e6fd3cd64fb5a33c15cf97fd6215d2 Mon Sep 17 00:00:00 2001
+From: Sheldon <sheldon@localhost>
+Date: Tue, 22 Dec 2026 20:28:18 +0100
+Subject: [PATCH] sheldon: use the low-memory allocator instead of Scudo, as on
+ LOS 20
+
+media.codec aborted with 'Scudo ERROR: corrupted chunk header' inside
+libMtkOmxVdecEx.so (MtkOmxVdec::GetFreeBuffer). LOS 20 used MALLOC_SVELTE and
+PRODUCT_DISABLE_SCUDO. Weaker heap hardening: to be reviewed before release.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ BoardConfig.mk | 5 +++++
+ device.mk      | 3 +++
+ 2 files changed, 8 insertions(+)
+
+diff --git a/BoardConfig.mk b/BoardConfig.mk
+index 4bea619..11e7b8c 100644
+--- a/BoardConfig.mk
++++ b/BoardConfig.mk
+@@ -25,3 +25,8 @@ SOONG_CONFIG_surfaceflinger_workarounds += force_hwc_buffer_resubmit_video
+ SOONG_CONFIG_surfaceflinger_workarounds_force_hwc_buffer_resubmit_video := true
+ SOONG_CONFIG_surfaceflinger_workarounds += force_hwc_layer_recreate_protected_to_1x1
+ SOONG_CONFIG_surfaceflinger_workarounds_force_hwc_layer_recreate_protected_to_1x1 := true
++
++# Malloc: low-memory allocator (jemalloc) instead of Scudo, as on LOS 20
++# (MALLOC_SVELTE). The MediaTek OMX/HWC blobs have heap bugs that Scudo turns
++# into aborts (E104). Security trade-off documented; review before any release.
++MALLOC_LOW_MEMORY := true
+diff --git a/device.mk b/device.mk
+index e023745..054c799 100644
+--- a/device.mk
++++ b/device.mk
+@@ -50,3 +50,6 @@ PRODUCT_COPY_FILES += \
+     $(LOCAL_PATH)/configs/keylayout/Vendor_0171_Amazon_Remote.kl:$(TARGET_COPY_OUT_VENDOR)/usr/keylayout/Vendor_0171_Product_041f.kl \
+     $(LOCAL_PATH)/configs/keylayout/Vendor_0171_Amazon_Remote.kl:$(TARGET_COPY_OUT_VENDOR)/usr/keylayout/Vendor_0171_Product_0420.kl \
+     $(LOCAL_PATH)/configs/keylayout/Vendor_0171_Amazon_Remote.kl:$(TARGET_COPY_OUT_VENDOR)/usr/keylayout/Vendor_0171_Product_0421.kl
++
++# As LOS 20 go_opt.mk: no Scudo sanitizer (see BoardConfig.mk MALLOC_LOW_MEMORY)
++PRODUCT_DISABLE_SCUDO := true
+-- 
+2.53.0
+

@@ -1,0 +1,31 @@
+From 7ed25bc3a2513336b1b34b115073e35fe511fead Mon Sep 17 00:00:00 2001
+From: Sheldon <sheldon@localhost>
+Date: Tue, 22 Dec 2026 13:06:11 +0100
+Subject: [PATCH] sheldon: enable adb by default on non-user builds for
+ bring-up
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ device.mk | 6 ++++++
+ 1 file changed, 6 insertions(+)
+
+diff --git a/device.mk b/device.mk
+index e565908..3f0c616 100644
+--- a/device.mk
++++ b/device.mk
+@@ -15,6 +15,12 @@ PRODUCT_SOONG_NAMESPACES += \
+ PRODUCT_PRODUCT_PROPERTIES += \
+     bluetooth.core.gap.le.privacy.own_address_type.enabled=false
+ 
++# USB: enable adb by default on non-user builds, for bring-up (Project Sheldon M3)
++ifneq ($(TARGET_BUILD_VARIANT),user)
++PRODUCT_VENDOR_PROPERTIES += \
++    persist.sys.usb.config=adb
++endif
++
+ # Shipping API Level
+ PRODUCT_SHIPPING_API_LEVEL := 28
+ 
+-- 
+2.53.0
+

@@ -1,0 +1,1017 @@
+From eaa5917333d75997f1d31ea31f16d37ae9db4a7e Mon Sep 17 00:00:00 2001
+From: Sheldon <sheldon@localhost>
+Date: Tue, 22 Dec 2026 13:06:11 +0100
+Subject: [PATCH 4/5] mt8695-common: port Bluetooth, Wi-Fi, gatekeeper, NVRAM,
+ OMX and FireOS HALs from LOS 20
+
+- proprietary-files: 77 entries present in the LOS 20 sheldon tree and
+  missing here (BT/Wi-Fi HALs and firmware, btmac, NVRAM daemon,
+  gatekeeper, OMX codecs, PlayReady, thermal, idme, networkpower,
+  localtime, avsync). libwifi-hal-mtk gets FIX_SONAME, the system copy
+  of fireos.hardware.avsync@1.0 gets a _system module suffix
+  (+ DISABLE_CHECKELF), libvcodec_oal DISABLE_CHECKELF (LIBC_PRIVATE),
+  wpa_supplicant pinned with its fixup hash.
+- extract-files: LOS 20 blob fixups, libhidlbase-v32 for the new HIDL
+  interface libs, libplayready/wpa_supplicant NEEDED fixes.
+- manifest: bluetooth, gatekeeper, media.omx, wifi, wifi.hostapd,
+  wifi.supplicant and fireos amazonthermal/avsync/connectivity/
+  networkpower/idme (checkvintf against FCM 5: compatible).
+- mt8695.mk: HIDL vendor interface libs, gatekeeper, OMX, permissions,
+  media/seccomp/wifi configs from LOS 20, new shims.
+- vendor.prop: ro.vendor.usb.vid=18D1.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ configs/media/media_codecs.xml                |  86 ++++++++
+ configs/media/media_codecs_mediatek_video.xml | 197 ++++++++++++++++++
+ configs/media/media_codecs_performance.xml    | 187 +++++++++++++++++
+ configs/media/mtk_omx_core.cfg                |  13 ++
+ configs/seccomp/mediacodec.policy             |  20 ++
+ configs/seccomp/mediaextractor.policy         |   8 +
+ configs/wifi/p2p_supplicant_overlay.conf      |   5 +
+ configs/wifi/wpa_supplicant.conf              |  13 ++
+ configs/wifi/wpa_supplicant_overlay.conf      |   4 +
+ extract-files.py                              |  32 +++
+ manifest.xml                                  |  57 +++++
+ mt8695.mk                                     |  75 +++++++
+ proprietary-files.txt                         | 101 +++++++++
+ vendor.prop                                   |   4 +
+ 14 files changed, 802 insertions(+)
+ create mode 100644 configs/media/media_codecs.xml
+ create mode 100644 configs/media/media_codecs_mediatek_video.xml
+ create mode 100644 configs/media/media_codecs_performance.xml
+ create mode 100644 configs/media/mtk_omx_core.cfg
+ create mode 100644 configs/seccomp/mediacodec.policy
+ create mode 100644 configs/seccomp/mediaextractor.policy
+ create mode 100644 configs/wifi/p2p_supplicant_overlay.conf
+ create mode 100644 configs/wifi/wpa_supplicant.conf
+ create mode 100644 configs/wifi/wpa_supplicant_overlay.conf
+
+diff --git a/configs/media/media_codecs.xml b/configs/media/media_codecs.xml
+new file mode 100644
+index 0000000..9089fdc
+--- /dev/null
++++ b/configs/media/media_codecs.xml
+@@ -0,0 +1,86 @@
++<?xml version="1.0" encoding="utf-8" ?>
++<!-- Copyright (C) 2012 The Android Open Source Project
++
++     Licensed under the Apache License, Version 2.0 (the "License");
++     you may not use this file except in compliance with the License.
++     You may obtain a copy of the License at
++
++          http://www.apache.org/licenses/LICENSE-2.0
++
++     Unless required by applicable law or agreed to in writing, software
++     distributed under the License is distributed on an "AS IS" BASIS,
++     WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++     See the License for the specific language governing permissions and
++     limitations under the License.
++-->
++
++<!--
++<!DOCTYPE MediaCodecs [
++<!ELEMENT MediaCodecs (Decoders,Encoders)>
++<!ELEMENT Decoders (MediaCodec*)>
++<!ELEMENT Encoders (MediaCodec*)>
++<!ELEMENT MediaCodec (Type*,Quirk*)>
++<!ATTLIST MediaCodec name CDATA #REQUIRED>
++<!ATTLIST MediaCodec type CDATA>
++<!ELEMENT Type EMPTY>
++<!ATTLIST Type name CDATA #REQUIRED>
++<!ELEMENT Quirk EMPTY>
++<!ATTLIST Quirk name CDATA #REQUIRED>
++]>
++
++There's a simple and a complex syntax to declare the availability of a
++media codec:
++
++A codec that properly follows the OpenMax spec and therefore doesn't have any
++quirks and that only supports a single content type can be declared like so:
++
++    <MediaCodec name="OMX.foo.bar" type="something/interesting" />
++
++If a codec has quirks OR supports multiple content types, the following syntax
++can be used:
++
++    <MediaCodec name="OMX.foo.bar" >
++        <Type name="something/interesting" />
++        <Type name="something/else" />
++        ...
++        <Quirk name="requires-allocate-on-input-ports" />
++        <Quirk name="requires-allocate-on-output-ports" />
++        <Quirk name="output-buffers-are-unreadable" />
++    </MediaCodec>
++
++Only the three quirks included above are recognized at this point:
++
++"requires-allocate-on-input-ports"
++    must be advertised if the component does not properly support specification
++    of input buffers using the OMX_UseBuffer(...) API but instead requires
++    OMX_AllocateBuffer to be used.
++
++"requires-allocate-on-output-ports"
++    must be advertised if the component does not properly support specification
++    of output buffers using the OMX_UseBuffer(...) API but instead requires
++    OMX_AllocateBuffer to be used.
++
++"output-buffers-are-unreadable"
++    must be advertised if the emitted output buffers of a decoder component
++    are not readable, i.e. use a custom format even though abusing one of
++    the official OMX colorspace constants.
++    Clients of such decoders will not be able to access the decoded data,
++    naturally making the component much less useful. The only use for
++    a component with this quirk is to render the output to the screen.
++    Audio decoders MUST NOT advertise this quirk.
++    Video decoders that advertise this quirk must be accompanied by a
++    corresponding color space converter for thumbnail extraction,
++    matching surfaceflinger support that can render the custom format to
++    a texture and possibly other code, so just DON'T USE THIS QUIRK.
++
++    2012/07/13 config for MTK OMX Media Codecs, created by Morris Yang (mtk03147)
++-->
++
++<MediaCodecs>
++    <Settings>
++        <Setting name="max-video-encoder-input-buffers" value="10" />
++    </Settings>
++    <Include href="media_codecs_mediatek_video.xml" />
++    <Include href="media_codecs_google_audio.xml" />
++    <Include href="media_codecs_google_video_le.xml" />
++</MediaCodecs>
+diff --git a/configs/media/media_codecs_mediatek_video.xml b/configs/media/media_codecs_mediatek_video.xml
+new file mode 100644
+index 0000000..6ca7300
+--- /dev/null
++++ b/configs/media/media_codecs_mediatek_video.xml
+@@ -0,0 +1,197 @@
++<?xml version="1.0" encoding="utf-8" ?>
++<!-- Copyright (C) 2012 The Android Open Source Project
++
++     Licensed under the Apache License, Version 2.0 (the "License");
++     you may not use this file except in compliance with the License.
++     You may obtain a copy of the License at
++
++          http://www.apache.org/licenses/LICENSE-2.0
++
++     Unless required by applicable law or agreed to in writing, software
++     distributed under the License is distributed on an "AS IS" BASIS,
++     WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++     See the License for the specific language governing permissions and
++     limitations under the License.
++-->
++
++<!--
++<!DOCTYPE MediaCodecs [
++<!ELEMENT MediaCodecs (Decoders,Encoders)>
++<!ELEMENT Decoders (MediaCodec*)>
++<!ELEMENT Encoders (MediaCodec*)>
++<!ELEMENT MediaCodec (Type*,Quirk*)>
++<!ATTLIST MediaCodec name CDATA #REQUIRED>
++<!ATTLIST MediaCodec type CDATA>
++<!ELEMENT Type EMPTY>
++<!ATTLIST Type name CDATA #REQUIRED>
++<!ELEMENT Quirk EMPTY>
++<!ATTLIST Quirk name CDATA #REQUIRED>
++]>
++
++There's a simple and a complex syntax to declare the availability of a
++media codec:
++
++A codec that properly follows the OpenMax spec and therefore doesn't have any
++quirks and that only supports a single content type can be declared like so:
++
++    <MediaCodec name="OMX.foo.bar" type="something/interesting" />
++
++If a codec has quirks OR supports multiple content types, the following syntax
++can be used:
++
++    <MediaCodec name="OMX.foo.bar" >
++        <Type name="something/interesting" />
++        <Type name="something/else" />
++        ...
++        <Quirk name="requires-allocate-on-input-ports" />
++        <Quirk name="requires-allocate-on-output-ports" />
++        <Quirk name="output-buffers-are-unreadable" />
++    </MediaCodec>
++
++Only the three quirks included above are recognized at this point:
++
++"requires-allocate-on-input-ports"
++    must be advertised if the component does not properly support specification
++    of input buffers using the OMX_UseBuffer(...) API but instead requires
++    OMX_AllocateBuffer to be used.
++
++"requires-allocate-on-output-ports"
++    must be advertised if the component does not properly support specification
++    of output buffers using the OMX_UseBuffer(...) API but instead requires
++    OMX_AllocateBuffer to be used.
++
++"output-buffers-are-unreadable"
++    must be advertised if the emitted output buffers of a decoder component
++    are not readable, i.e. use a custom format even though abusing one of
++    the official OMX colorspace constants.
++    Clients of such decoders will not be able to access the decoded data,
++    naturally making the component much less useful. The only use for
++    a component with this quirk is to render the output to the screen.
++    Audio decoders MUST NOT advertise this quirk.
++    Video decoders that advertise this quirk must be accompanied by a
++    corresponding color space converter for thumbnail extraction,
++    matching surfaceflinger support that can render the custom format to
++    a texture and possibly other code, so just DON'T USE THIS QUIRK.
++
++    2012/07/13 config for MTK OMX Media Codecs, created by Morris Yang (mtk03147)
++-->
++
++<Included>
++    <Decoders>
++        <MediaCodec name="OMX.MTK.VIDEO.DECODER.MPEG2" type="video/mpeg2" >
++            <Limit name="size" min="16x16" max="1920x1088" />
++            <Quirk name="requires-allocate-on-input-ports" />
++            <Quirk name="requires-allocate-on-output-ports" />
++            <Limit name="concurrent-instances" max="4" />
++        </MediaCodec>
++        <MediaCodec name="OMX.MTK.VIDEO.DECODER.HEVC" type="video/hevc" >
++            <Limit name="size" min="64x64" max="1920x1088" />
++            <Limit name="alignment" value="1x1" />
++            <Limit name="block-size" value="16x16" />
++            <Limit name="blocks-per-second" range="1-2211840" />
++            <Limit name="frame-rate" range="1-60" />
++            <Limit name="bitrate" range="1-157286400" />
++            <Quirk name="requires-allocate-on-input-ports" />
++            <Quirk name="requires-allocate-on-output-ports" />
++            <Limit name="concurrent-instances" max="4" />
++            <Feature name="tunneled-playback"/>
++            <Feature name="adaptive-playback"/>
++        </MediaCodec>
++       <MediaCodec name="OMX.MTK.VIDEO.DECODER.HEVC.secure" type="video/hevc" >
++            <Limit name="size" min="64x64" max="1920x1088" />
++            <Quirk name="requires-allocate-on-input-ports" />
++            <Feature name="secure-playback" required="true" />
++            <Limit name="concurrent-instances" max="1" />
++            <Feature name="tunneled-playback"/>
++            <Feature name="adaptive-playback"/>
++        </MediaCodec>
++        <MediaCodec name="OMX.MTK.VIDEO.DECODER.MPEG4" type="video/mp4v-es" >
++            <Limit name="size" min="16x16" max="1920x1088" />
++            <Quirk name="requires-allocate-on-input-ports" />
++            <Quirk name="requires-allocate-on-output-ports" />
++            <Limit name="concurrent-instances" max="4" />
++            <Feature name="adaptive-playback"/>
++        </MediaCodec>
++        <MediaCodec name="OMX.MTK.VIDEO.DECODER.H263" type="video/3gpp" >
++            <Limit name="size" min="16x16" max="1920x1088" />
++            <Quirk name="requires-allocate-on-input-ports" />
++            <Quirk name="requires-allocate-on-output-ports" />
++            <Limit name="concurrent-instances" max="4" />
++            <Feature name="adaptive-playback"/>
++        </MediaCodec>
++        <MediaCodec name="OMX.MTK.VIDEO.DECODER.AVC" type="video/avc" >
++             <Limit name="size" min="64x64" max="1920x1088" />
++            <Limit name="alignment" value="1x1" />
++            <Limit name="block-size" value="16x16" />
++            <Limit name="blocks-per-second" range="1-2211840" />
++            <Limit name="frame-rate" range="1-60" />
++            <Limit name="bitrate" range="1-157286400" />
++            <Quirk name="requires-allocate-on-input-ports" />
++            <Quirk name="requires-allocate-on-output-ports" />
++            <Limit name="concurrent-instances" max="4" />
++            <Feature name="adaptive-playback"/>
++        </MediaCodec>
++       <MediaCodec name="OMX.MTK.VIDEO.DECODER.AVC.secure" type="video/avc" >
++            <Limit name="size" min="64x64" max="1920x1088" />
++            <Quirk name="requires-allocate-on-input-ports" />
++            <Feature name="secure-playback" required="true" />
++            <Limit name="concurrent-instances" max="1" />
++            <Feature name="adaptive-playback"/>
++        </MediaCodec>
++
++        <MediaCodec name="OMX.MTK.VIDEO.DECODER.VPX" type="video/x-vnd.on2.vp8" >
++            <Limit name="size" min="16x16" max="1920x1088" />
++            <Quirk name="requires-allocate-on-input-ports" />
++            <Quirk name="requires-allocate-on-output-ports" />
++            <Limit name="concurrent-instances" max="4" />
++            <Feature name="adaptive-playback"/>
++        </MediaCodec>
++        <MediaCodec name="OMX.MTK.VIDEO.DECODER.VP9" type="video/x-vnd.on2.vp9" >
++            <Limit name="size" min="64x64" max="1920x1088" />
++            <Limit name="alignment" value="1x1" />
++            <Limit name="block-size" value="16x16" />
++            <Limit name="blocks-per-second" range="1-2211840" />
++            <Limit name="frame-rate" range="1-60" />
++            <Limit name="bitrate" range="1-62914560" />
++            <Quirk name="requires-allocate-on-input-ports" />
++            <Quirk name="requires-allocate-on-output-ports" />
++            <Limit name="concurrent-instances" max="4" />
++            <Feature name="tunneled-playback"/>
++            <Feature name="adaptive-playback"/>
++        </MediaCodec>
++        <MediaCodec name="OMX.MTK.VIDEO.DECODER.VP9.secure" type="video/x-vnd.on2.vp9" >
++            <Limit name="size" min="64x64" max="1920x1088" />
++            <Quirk name="requires-allocate-on-input-ports" />
++            <Feature name="secure-playback" required="true" />
++            <Limit name="concurrent-instances" max="1" />
++            <Feature name="tunneled-playback"/>
++            <Feature name="adaptive-playback"/>
++        </MediaCodec>
++        <MediaCodec name="OMX.MTK.VIDEO.DECODER.AWESOME.hdcp.secure" type="video/avc" >
++            <Limit name="size" min="64x64" max="1920x1088" />
++            <Quirk name="requires-allocate-on-input-ports" />
++            <Feature name="secure-playback" required="true" />
++            <Limit name="concurrent-instances" max="1" />
++            <Feature name="adaptive-playback"/>
++        </MediaCodec>
++    </Decoders>
++    <Encoders>
++        <MediaCodec name="OMX.MTK.VIDEO.ENCODER.AVC" type="video/avc" >
++            <Limit name="size" min="128x128" max="1920x1080" />
++            <Limit name="alignment" value="2x2" />
++            <Limit name="block-size" value="16x16" />
++            <Quirk name="requires-allocate-on-input-ports" />
++            <Quirk name="requires-allocate-on-output-ports" />
++            <Feature name="can-swap-width-height"/>
++            <Limit name="concurrent-instances" max="8" />
++        </MediaCodec>
++        <MediaCodec name="OMX.MTK.VIDEO.ENCODER.HEVC" type="video/hevc" >
++            <Limit name="size" min="128x128" max="1920x1088" />
++            <Limit name="alignment" value="16x16" />
++            <Limit name="block-size" value="16x16" />
++            <Quirk name="requires-allocate-on-input-ports" />
++            <Quirk name="requires-allocate-on-output-ports" />
++            <Limit name="concurrent-instances" max="8" />
++        </MediaCodec>
++    </Encoders>
++</Included>
+diff --git a/configs/media/media_codecs_performance.xml b/configs/media/media_codecs_performance.xml
+new file mode 100644
+index 0000000..478f2a3
+--- /dev/null
++++ b/configs/media/media_codecs_performance.xml
+@@ -0,0 +1,187 @@
++<?xml version="1.0" encoding="utf-8" ?>
++<!-- Copyright (C) 2012 The Android Open Source Project
++
++     Licensed under the Apache License, Version 2.0 (the "License");
++     you may not use this file except in compliance with the License.
++     You may obtain a copy of the License at
++
++          http://www.apache.org/licenses/LICENSE-2.0
++
++     Unless required by applicable law or agreed to in writing, software
++     distributed under the License is distributed on an "AS IS" BASIS,
++     WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++     See the License for the specific language governing permissions and
++     limitations under the License.
++-->
++
++<!--
++<!DOCTYPE MediaCodecs [
++<!ELEMENT MediaCodecs (Decoders,Encoders)>
++<!ELEMENT Decoders (MediaCodec*)>
++<!ELEMENT Encoders (MediaCodec*)>
++<!ELEMENT MediaCodec (Type*,Quirk*)>
++<!ATTLIST MediaCodec name CDATA #REQUIRED>
++<!ATTLIST MediaCodec type CDATA>
++<!ELEMENT Type EMPTY>
++<!ATTLIST Type name CDATA #REQUIRED>
++<!ELEMENT Quirk EMPTY>
++<!ATTLIST Quirk name CDATA #REQUIRED>
++]>
++
++There's a simple and a complex syntax to declare the availability of a
++media codec:
++
++A codec that properly follows the OpenMax spec and therefore doesn't have any
++quirks and that only supports a single content type can be declared like so:
++
++    <MediaCodec name="OMX.foo.bar" type="something/interesting" />
++
++If a codec has quirks OR supports multiple content types, the following syntax
++can be used:
++
++    <MediaCodec name="OMX.foo.bar" >
++        <Type name="something/interesting" />
++        <Type name="something/else" />
++        ...
++        <Quirk name="requires-allocate-on-input-ports" />
++        <Quirk name="requires-allocate-on-output-ports" />
++        <Quirk name="output-buffers-are-unreadable" />
++    </MediaCodec>
++
++Only the three quirks included above are recognized at this point:
++
++"requires-allocate-on-input-ports"
++    must be advertised if the component does not properly support specification
++    of input buffers using the OMX_UseBuffer(...) API but instead requires
++    OMX_AllocateBuffer to be used.
++
++"requires-allocate-on-output-ports"
++    must be advertised if the component does not properly support specification
++    of output buffers using the OMX_UseBuffer(...) API but instead requires
++    OMX_AllocateBuffer to be used.
++
++"output-buffers-are-unreadable"
++    must be advertised if the emitted output buffers of a decoder component
++    are not readable, i.e. use a custom format even though abusing one of
++    the official OMX colorspace constants.
++    Clients of such decoders will not be able to access the decoded data,
++    naturally making the component much less useful. The only use for
++    a component with this quirk is to render the output to the screen.
++    Audio decoders MUST NOT advertise this quirk.
++    Video decoders that advertise this quirk must be accompanied by a
++    corresponding color space converter for thumbnail extraction,
++    matching surfaceflinger support that can render the custom format to
++    a texture and possibly other code, so just DON'T USE THIS QUIRK.
++
++    2012/07/13 config for MTK OMX Media Codecs, created by Morris Yang (mtk03147)
++-->
++
++<MediaCodecs>
++    <Encoders>
++        <!-- MTK codec -->
++        <MediaCodec name="OMX.MTK.VIDEO.ENCODER.AVC" type="video/avc" update="true">
++            <Limit name="measured-frame-rate-320x240" range="70-150" />
++            <Limit name="measured-frame-rate-720x480" range="30-70" />
++            <Limit name="measured-frame-rate-1280x720" range="20-50" />
++            <Limit name="measured-frame-rate-1920x1080" range="20-50" />
++        </MediaCodec>
++	<MediaCodec name="OMX.MTK.VIDEO.ENCODER.HEVC" type="video/hevc" update="true">
++            <Limit name="measured-frame-rate-320x240" range="90-200" />
++            <Limit name="measured-frame-rate-720x480" range="30-70" />
++            <Limit name="measured-frame-rate-1280x720" range="20-50" />
++        </MediaCodec>
++        <!-- Google codec -->
++        <MediaCodec name="OMX.google.mpeg4.encoder" type="video/mp4v-es" update="true">
++            <Limit name="measured-frame-rate-176x144" range="500-900" />
++            <Limit name="measured-frame-rate-480x360" range="300-400" />
++        </MediaCodec>
++        <MediaCodec name="OMX.google.h263.encoder" type="video/3gpp" update="true">
++            <Limit name="measured-frame-rate-176x144" range="500-800" />
++            <Limit name="measured-frame-rate-352x288" range="400-600" />
++        </MediaCodec>
++        <MediaCodec name="OMX.google.h264.encoder" type="video/avc" update="true">
++            <Limit name="measured-frame-rate-320x240" range="200-300" />
++            <Limit name="measured-frame-rate-720x480" range="40-200" />
++            <Limit name="measured-frame-rate-1280x720" range="50-100" />
++            <Limit name="measured-frame-rate-1920x1080" range="50-100" />
++        </MediaCodec>
++        <MediaCodec name="OMX.google.vp8.encoder" type="video/x-vnd.on2.vp8" update="true">
++		    <Limit name="measured-frame-rate-320x180" range="50-100" />
++            <Limit name="measured-frame-rate-320x240" range="800-1000" />
++            <Limit name="measured-frame-rate-640x360" range="30-100" />
++            <Limit name="measured-frame-rate-1280x720" range="30-60" />
++            <Limit name="measured-frame-rate-1920x1080" range="30-60" />
++        </MediaCodec>
++    </Encoders>
++    <Decoders>
++        <!-- MTK codec -->
++         <MediaCodec name="OMX.MTK.VIDEO.DECODER.HEVC" type="video/hevc" update="true">
++            <Limit name="measured-frame-rate-352x288" range="200-300" />
++            <Limit name="measured-frame-rate-720x480" range="200-300" />
++            <Limit name="measured-frame-rate-1280x720" range="200-300" />
++            <Limit name="measured-frame-rate-1920x1080" range="80-200" />
++            <Limit name="measured-frame-rate-3840x2160" range="80-200" />
++        </MediaCodec>
++        <MediaCodec name="OMX.MTK.VIDEO.DECODER.MPEG4" type="video/mp4v-es" update="true">
++            <Limit name="measured-frame-rate-176x144" range="500-900" />
++            <Limit name="measured-frame-rate-480x360" range="300-400" />
++        </MediaCodec>
++        <MediaCodec name="OMX.MTK.VIDEO.DECODER.H263" type="video/3gpp" update="true">
++            <Limit name="measured-frame-rate-176x144" range="500-1200" />
++            <Limit name="measured-frame-rate-352x288" range="400-500" />
++        </MediaCodec>
++        <MediaCodec name="OMX.MTK.VIDEO.DECODER.AVC" type="video/avc" update="true">
++            <Limit name="measured-frame-rate-320x240" range="300-700" />
++            <Limit name="measured-frame-rate-720x480" range="400-500" />
++            <Limit name="measured-frame-rate-1280x720" range="200-300" />
++            <Limit name="measured-frame-rate-1920x1080" range="200-300" />
++        </MediaCodec>
++        <MediaCodec name="OMX.MTK.VIDEO.DECODER.VPX" type="video/x-vnd.on2.vp8" update="true">
++            <Limit name="measured-frame-rate-320x180" range="200-300" />
++            <Limit name="measured-frame-rate-640x360" range="80-200" />
++            <Limit name="measured-frame-rate-1280x720" range="50-200" />
++            <Limit name="measured-frame-rate-1920x1080" range="50-200" />
++        </MediaCodec>
++        <MediaCodec name="OMX.MTK.VIDEO.DECODER.VP9" type="video/x-vnd.on2.vp9" update="true">
++            <Limit name="measured-frame-rate-320x180" range="150-250" />
++            <Limit name="measured-frame-rate-640x360" range="200-250" />
++            <Limit name="measured-frame-rate-1280x720" range="100-200" />
++            <Limit name="measured-frame-rate-1920x1080" range="100-200" />
++            <Limit name="measured-frame-rate-3840x2160" range="100-200" />
++        </MediaCodec>
++        <!-- Google codec -->
++         <MediaCodec name="OMX.google.hevc.decoder" type="video/hevc" update="true">
++            <Limit name="measured-frame-rate-352x288" range="500-700" />
++            <Limit name="measured-frame-rate-640x360" range="50-100" />
++            <Limit name="measured-frame-rate-720x480" range="300-400" />
++            <Limit name="measured-frame-rate-1280x720" range="100-200" />
++            <Limit name="measured-frame-rate-1920x1080" range="30-60" />
++        </MediaCodec>
++        <MediaCodec name="OMX.google.mpeg4.decoder" type="video/mp4v-es" update="true">
++            <Limit name="measured-frame-rate-176x144" range="500-900" />
++            <Limit name="measured-frame-rate-480x360" range="300-400" />
++        </MediaCodec>
++        <MediaCodec name="OMX.google.h263.decoder" type="video/3gpp" update="true">
++            <Limit name="measured-frame-rate-176x144" range="500-800" />
++            <Limit name="measured-frame-rate-352x288" range="400-600" />
++        </MediaCodec>
++        <MediaCodec name="OMX.google.h264.decoder" type="video/avc" update="true">
++            <Limit name="measured-frame-rate-320x240" range="300-600" />
++            <Limit name="measured-frame-rate-720x480" range="200-300" />
++            <Limit name="measured-frame-rate-1280x720" range="50-100" />
++            <Limit name="measured-frame-rate-1920x1080" range="10-40" />
++        </MediaCodec>
++        <MediaCodec name="OMX.google.vp8.decoder" type="video/x-vnd.on2.vp8" update="true">
++            <Limit name="measured-frame-rate-320x240" range="800-1000" />
++            <Limit name="measured-frame-rate-640x360" range="200-300" />
++            <Limit name="measured-frame-rate-1280x720" range="30-60" />
++            <Limit name="measured-frame-rate-1920x1080" range="8-17" />
++        </MediaCodec>
++        <MediaCodec name="OMX.google.vp9.decoder" type="video/x-vnd.on2.vp9" update="true">
++            <Limit name="measured-frame-rate-320x240" range="300-400" />
++            <Limit name="measured-frame-rate-640x360" range="300-400" />
++            <Limit name="measured-frame-rate-1280x720" range="100-150" />
++            <Limit name="measured-frame-rate-1920x1080" range="50-100" />
++        </MediaCodec>
++    </Decoders>
++</MediaCodecs>
+diff --git a/configs/media/mtk_omx_core.cfg b/configs/media/mtk_omx_core.cfg
+new file mode 100644
+index 0000000..1d24212
+--- /dev/null
++++ b/configs/media/mtk_omx_core.cfg
+@@ -0,0 +1,13 @@
++OMX.MTK.VIDEO.DECODER.HEVC  video_decoder.hevc  libMtkOmxVdecEx.so  4
++OMX.MTK.VIDEO.DECODER.HEVC.secure  video_decoder.hevc  libMtkOmxVdecEx.so  1
++OMX.MTK.VIDEO.DECODER.MPEG2 video_decoder.mpeg2 libMtkOmxVdecEx.so  4
++OMX.MTK.VIDEO.DECODER.H263  video_decoder.h263  libMtkOmxVdecEx.so  4
++OMX.MTK.VIDEO.DECODER.MPEG4 video_decoder.mpeg4 libMtkOmxVdecEx.so  4
++OMX.MTK.VIDEO.DECODER.AVC   video_decoder.avc   libMtkOmxVdecEx.so  4
++OMX.MTK.VIDEO.DECODER.AVC.secure   video_decoder.avc   libMtkOmxVdecEx.so   1
++OMX.MTK.VIDEO.DECODER.VPX   video_decoder.vp8   libMtkOmxVdecEx.so  4
++OMX.MTK.VIDEO.DECODER.VP9   video_decoder.vp9   libMtkOmxVdecEx.so  4
++OMX.MTK.VIDEO.DECODER.VP9.secure   video_decoder.vp9   libMtkOmxVdecEx.so  1
++OMX.MTK.VIDEO.DECODER.AWESOME.hdcp.secure video_decoder.avc   libMtkOmxVdecEx.so  4
++OMX.MTK.VIDEO.ENCODER.AVC   video_encoder.avc   libMtkOmxVenc.so    8
++OMX.MTK.VIDEO.ENCODER.HEVC   video_encoder.hevc   libMtkOmxVenc.so   8
+diff --git a/configs/seccomp/mediacodec.policy b/configs/seccomp/mediacodec.policy
+new file mode 100644
+index 0000000..32c714d
+--- /dev/null
++++ b/configs/seccomp/mediacodec.policy
+@@ -0,0 +1,20 @@
++#Mediatek used system call
++getpid: 1
++gettid: 1
++sendto: 1
++pselect6: 1
++sched_getparam: 1
++sched_getscheduler: 1
++mlock: 1
++munlock: 1
++recvfrom: 1
++sched_getaffinity: 1
++sched_setaffinity: 1
++sched_getaffinity: 1
++flock: 1
++fchownat: 1
++fchmodat: 1
++fsync: 1
++sysinfo: 1
++setsockopt: 1
++setrlimit: 1
+diff --git a/configs/seccomp/mediaextractor.policy b/configs/seccomp/mediaextractor.policy
+new file mode 100644
+index 0000000..3564ac9
+--- /dev/null
++++ b/configs/seccomp/mediaextractor.policy
+@@ -0,0 +1,8 @@
++# MediaTek used system call
++gettimeofday: 1
++# for audio TableOfContent thread
++ioprio_set: 1
++unlinkat: 1
++setsockopt: 1
++clock_gettime: 1
++setrlimit: 1
+diff --git a/configs/wifi/p2p_supplicant_overlay.conf b/configs/wifi/p2p_supplicant_overlay.conf
+new file mode 100644
+index 0000000..a260ff1
+--- /dev/null
++++ b/configs/wifi/p2p_supplicant_overlay.conf
+@@ -0,0 +1,5 @@
++p2p_no_group_iface=0
++driver_param=use_p2p_group_interface=1
++bss_expiration_scan_count=1
++wowlan_triggers=disconnect
++p2p_search_delay=50
+diff --git a/configs/wifi/wpa_supplicant.conf b/configs/wifi/wpa_supplicant.conf
+new file mode 100644
+index 0000000..3660241
+--- /dev/null
++++ b/configs/wifi/wpa_supplicant.conf
+@@ -0,0 +1,13 @@
++ctrl_interface=wlan0
++update_config=1
++manufacturer=MediaTek Inc.
++device_name=Wireless Client
++model_name=MTK Wireless Model
++model_number=1.0
++serial_number=2.0
++device_type=10-0050F204-5
++os_version=01020300
++config_methods=display push_button keypad
++p2p_no_group_iface=1
++driver_param=use_p2p_group_interface=1
++hs20=1
+diff --git a/configs/wifi/wpa_supplicant_overlay.conf b/configs/wifi/wpa_supplicant_overlay.conf
+new file mode 100644
+index 0000000..ad86910
+--- /dev/null
++++ b/configs/wifi/wpa_supplicant_overlay.conf
+@@ -0,0 +1,4 @@
++p2p_no_group_iface=1
++driver_param=use_p2p_group_interface=1
++wowlan_triggers=disconnect
++p2p_disabled=1
+diff --git a/extract-files.py b/extract-files.py
+index 7ec61fe..1d8e0c0 100755
+--- a/extract-files.py
++++ b/extract-files.py
+@@ -31,6 +31,17 @@ namespace_imports = [
+     'device/amazon/mt8695-common',
+ ]
+ 
++def lib_fixup_system_suffix(lib: str, partition: str, *args, **kwargs):
++    return f'{lib}_system' if partition == 'system' else None
++
++
++lib_fixups: lib_fixups_user_type = {
++    **lib_fixups,
++    # Project Sheldon M3: the system and vendor copies of this FireOS HIDL
++    # interface library cannot share a Soong module name
++    ('fireos.hardware.avsync@1.0',): lib_fixup_system_suffix,
++}
++
+ blob_fixups: blob_fixups_user_type = {
+     ('vendor/bin/hw/android.hardware.drm@1.1-service.widevine'): blob_fixup()
+         .add_needed('libhidlbase-v32.so'),
+@@ -51,6 +62,27 @@ blob_fixups: blob_fixups_user_type = {
+         .replace_needed('libhidlbase.so', 'libhidlbase-v32.so'),
+     ('vendor/lib/vendor.mediatek.hardware.hdmi@1.0.so', 'vendor/lib/vendor.mediatek.hardware.hdmi@1.1.so', 'vendor/lib/fireos.hardware.hdmitxinfo@1.0.so', 'vendor/lib/fireos.hardware.hdcp@1.0.so', 'vendor/lib/vendor.mediatek.hardware.keymanage@1.0.so'): blob_fixup()
+         .replace_needed('libhidlbase.so', 'libhidlbase-v32.so'),
++    # Project Sheldon M3: fixups ported from the LOS 20 sheldon tree
++    ('vendor/bin/hw/android.hardware.wifi@1.0-service-mediatek'): blob_fixup()
++        .replace_needed('libwifi-hal.so', 'libwifi-hal-mtk.so'),
++    ('vendor/bin/hw/hostapd'): blob_fixup()
++        .add_needed('libcompiler_rt-v29.so')
++        .add_needed('libhwbinder_shim.so'),
++    ('vendor/bin/hw/wpa_supplicant'): blob_fixup()
++        .add_needed('libcompiler_rt-v29.so')
++        .add_needed('libcrypto_sk_dup_shim.so'),
++    ('vendor/lib/hw/libSoftGatekeeper.so'): blob_fixup()
++        .add_needed('libgatekeeper_shim.so'),
++    ('vendor/lib/libMtkOmxVdecEx.so'): blob_fixup()
++        .replace_needed('libui.so', 'libui-v28.so'),
++    ('vendor/lib/libnvram.so'): blob_fixup()
++        .add_needed('libbase_shim.so'),
++    ('vendor/lib/libplayready.so'): blob_fixup()
++        .add_needed('libcompiler_rt-v29.so')
++        .add_needed('liblog.so')
++        .add_needed('libtz_uree.so'),
++    ('vendor/lib/fireos.hardware.amazonthermal@1.0.so', 'vendor/lib/fireos.hardware.amazonthermal@1.1.so', 'vendor/lib/fireos.hardware.avsync@1.0.so', 'vendor/lib/fireos.hardware.connectivity@1.0.so', 'vendor/lib/fireos.hardware.connectivity.networkpower@1.0.so', 'vendor/lib/fireos.hardware.idme@1.0.so', 'vendor/lib/fireos.hardware.idme@1.1.so', 'vendor/lib/fireos.hardware.localtime@1.0.so', 'vendor/lib/vendor.mediatek.hardware.nvram@1.0.so', 'vendor/lib/vendor.mediatek.hardware.nvram@1.1.so'): blob_fixup()
++        .replace_needed('libhidlbase.so', 'libhidlbase-v32.so'),
+ }  # fmt: skip
+ 
+ module = ExtractUtilsModule(
+diff --git a/manifest.xml b/manifest.xml
+index 528ff9a..4b45304 100644
+--- a/manifest.xml
++++ b/manifest.xml
+@@ -9,6 +9,11 @@
+         <transport>hwbinder</transport>
+         <fqname>@6.0::IEffectsFactory/default</fqname>
+     </hal>
++    <hal format="hidl">
++        <name>android.hardware.bluetooth</name>
++        <transport>hwbinder</transport>
++        <fqname>@1.0::IBluetoothHci/default</fqname>
++    </hal>
+     <hal format="hidl">
+         <name>android.hardware.bluetooth.audio</name>
+         <transport>hwbinder</transport>
+@@ -24,6 +29,11 @@
+         <fqname>@1.1::IDrmFactory/fairplay</fqname>
+         <fqname>@1.1::IDrmFactory/widevine</fqname>
+     </hal>
++    <hal format="hidl">
++        <name>android.hardware.gatekeeper</name>
++        <transport>hwbinder</transport>
++        <fqname>@1.0::IGatekeeper/default</fqname>
++    </hal>
+     <hal format="hidl">
+         <name>android.hardware.graphics.allocator</name>
+         <transport>hwbinder</transport>
+@@ -44,11 +54,53 @@
+         <transport>hwbinder</transport>
+         <fqname>@3.0::IKeymasterDevice/default</fqname>
+     </hal>
++    <hal format="hidl">
++        <name>android.hardware.media.omx</name>
++        <transport>hwbinder</transport>
++        <fqname>@1.0::IOmx/default</fqname>
++        <fqname>@1.0::IOmxStore/default</fqname>
++    </hal>
+     <hal format="hidl">
+         <name>android.hardware.tv.cec</name>
+         <transport>hwbinder</transport>
+         <fqname>@1.0::IHdmiCec/default</fqname>
+     </hal>
++    <hal format="hidl">
++        <name>android.hardware.wifi</name>
++        <transport>hwbinder</transport>
++        <fqname>@1.2::IWifi/default</fqname>
++    </hal>
++    <hal format="hidl">
++        <name>android.hardware.wifi.hostapd</name>
++        <transport>hwbinder</transport>
++        <fqname>@1.0::IHostapd/default</fqname>
++    </hal>
++    <hal format="hidl">
++        <name>android.hardware.wifi.supplicant</name>
++        <transport>hwbinder</transport>
++        <fqname>@1.1::ISupplicant/default</fqname>
++    </hal>
++    <hal format="hidl">
++        <name>fireos.hardware.amazonthermal</name>
++        <transport>hwbinder</transport>
++        <fqname>@1.0::IAmazonThermal/default</fqname>
++    </hal>
++    <hal format="hidl">
++        <name>fireos.hardware.avsync</name>
++        <transport>hwbinder</transport>
++        <fqname>@1.0::IAVSyncBridgeFactory/default</fqname>
++    </hal>
++    <hal format="hidl">
++        <name>fireos.hardware.connectivity</name>
++        <transport>hwbinder</transport>
++        <fqname>@1.0::IFastConnect/default</fqname>
++        <fqname>@1.0::IWifiThermalThrottle/default</fqname>
++    </hal>
++    <hal format="hidl">
++        <name>fireos.hardware.connectivity.networkpower</name>
++        <transport>hwbinder</transport>
++        <fqname>@1.0::INetworkPower/default</fqname>
++    </hal>
+     <hal format="hidl">
+         <name>fireos.hardware.drmprov</name>
+         <transport>hwbinder</transport>
+@@ -69,6 +121,11 @@
+         <transport>hwbinder</transport>
+         <fqname>@1.0::IHdmiTxInfo/default</fqname>
+     </hal>
++    <hal format="hidl">
++        <name>fireos.hardware.idme</name>
++        <transport>hwbinder</transport>
++        <fqname>@1.1::IIdme/default</fqname>
++    </hal>
+     <hal format="hidl">
+         <name>vendor.mediatek.hardware.hdmi</name>
+         <transport>hwbinder</transport>
+diff --git a/mt8695.mk b/mt8695.mk
+index 2cc60e7..47b05ae 100644
+--- a/mt8695.mk
++++ b/mt8695.mk
+@@ -73,6 +73,20 @@ PRODUCT_COPY_FILES += \
+     frameworks/av/services/audiopolicy/config/stub_audio_policy_configuration.xml:$(TARGET_COPY_OUT_VENDOR)/etc/stub_audio_policy_configuration.xml \
+     frameworks/av/services/audiopolicy/config/hearing_aid_audio_policy_configuration.xml:$(TARGET_COPY_OUT_VENDOR)/etc/hearing_aid_audio_policy_configuration.xml
+ 
++# Binder (Project Sheldon M3): FireOS P-era HIDL blobs still link the
++# legacy libhidltransport/libhwbinder (empty compat libs in Android 15)
++PRODUCT_PACKAGES += \
++    android.hidl.allocator@1.0.vendor \
++    android.hidl.memory@1.0.vendor \
++    libhidltransport \
++    libhidltransport.vendor \
++    libhwbinder \
++    libhwbinder.vendor
++
++# Bluetooth (Project Sheldon M3)
++PRODUCT_PACKAGES += \
++    android.hardware.bluetooth@1.0.vendor
++
+ # Display
+ PRODUCT_PACKAGES += \
+     android.hardware.graphics.allocator@2.0-service \
+@@ -98,6 +112,11 @@ PRODUCT_PACKAGES += \
+     android.hardware.fastboot@1.1-impl.custom \
+     fastbootd
+ 
++# Gatekeeper (Project Sheldon M3)
++PRODUCT_PACKAGES += \
++    android.hardware.gatekeeper@1.0-impl \
++    android.hardware.gatekeeper@1.0-service
++
+ # Health
+ PRODUCT_PACKAGES += \
+     android.hardware.health-service.batteryless \
+@@ -119,6 +138,39 @@ PRODUCT_PACKAGES += \
+ PRODUCT_PACKAGES += \
+     libkeymaster3device.vendor
+ 
++# Media (Project Sheldon M3): MediaTek OMX video codecs
++PRODUCT_COPY_FILES += \
++    $(call find-copy-subdir-files,*,$(COMMON_PATH)/configs/media,$(TARGET_COPY_OUT_VENDOR)/etc) \
++    $(call find-copy-subdir-files,*,$(COMMON_PATH)/configs/seccomp,$(TARGET_COPY_OUT_VENDOR)/etc/seccomp_policy)
++
++PRODUCT_COPY_FILES += \
++    frameworks/av/media/libstagefright/data/media_codecs_google_audio.xml:$(TARGET_COPY_OUT_VENDOR)/etc/media_codecs_google_audio.xml \
++    frameworks/av/media/libstagefright/data/media_codecs_google_video.xml:$(TARGET_COPY_OUT_VENDOR)/etc/media_codecs_google_video.xml \
++    frameworks/av/media/libstagefright/data/media_codecs_google_video_le.xml:$(TARGET_COPY_OUT_VENDOR)/etc/media_codecs_google_video_le.xml
++
++PRODUCT_PACKAGES += \
++    android.hardware.media.omx@1.0-service \
++    android.hardware.media.omx@1.0.vendor \
++    libstagefright_foundation.vendor \
++    libui-v28
++
++# Permissions (Project Sheldon M3)
++PRODUCT_COPY_FILES += \
++    frameworks/native/data/etc/android.hardware.bluetooth.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.bluetooth.xml \
++    frameworks/native/data/etc/android.hardware.bluetooth_le.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.bluetooth_le.xml \
++    frameworks/native/data/etc/android.hardware.ethernet.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.ethernet.xml \
++    frameworks/native/data/etc/android.hardware.hdmi.cec.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.hdmi.cec.xml \
++    frameworks/native/data/etc/android.hardware.location.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.location.xml \
++    frameworks/native/data/etc/android.hardware.opengles.aep.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.opengles.aep.xml \
++    frameworks/native/data/etc/android.hardware.usb.accessory.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.usb.accessory.xml \
++    frameworks/native/data/etc/android.hardware.vulkan.compute-0.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.vulkan.compute.xml \
++    frameworks/native/data/etc/android.hardware.vulkan.level-1.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.vulkan.level.xml \
++    frameworks/native/data/etc/android.hardware.vulkan.version-1_0_3.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.vulkan.version.xml \
++    frameworks/native/data/etc/android.hardware.wifi.direct.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.wifi.direct.xml \
++    frameworks/native/data/etc/android.hardware.wifi.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.wifi.xml \
++    frameworks/native/data/etc/android.software.midi.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.software.midi.xml \
++    frameworks/native/data/etc/android.software.verified_boot.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.software.verified_boot.xml
++
+ # Rootdir
+ PRODUCT_PACKAGES += \
+     init.mt8695.rc \
+@@ -135,6 +187,10 @@ PRODUCT_COPY_FILES += \
+ 
+ # Shims
+ PRODUCT_PACKAGES += \
++    libbase_shim \
++    libcrypto_sk_dup_shim \
++    libgatekeeper_shim \
++    libhwbinder_shim \
+     libkeymaster_messages_shim
+ 
+ # Soong namespaces
+@@ -147,5 +203,24 @@ PRODUCT_SOONG_NAMESPACES += \
+ PRODUCT_PACKAGES += \
+     libhidlbase-v32
+ 
++# Wi-Fi (Project Sheldon M3)
++PRODUCT_COPY_FILES += \
++    $(call find-copy-subdir-files,*,$(COMMON_PATH)/configs/wifi,$(TARGET_COPY_OUT_VENDOR)/etc/wifi)
++
++PRODUCT_PACKAGES += \
++    android.hardware.wifi@1.0.vendor \
++    android.hardware.wifi@1.1.vendor \
++    android.hardware.wifi@1.2.vendor \
++    android.hardware.wifi@1.3.vendor \
++    android.hardware.wifi.supplicant@1.0.vendor \
++    android.hardware.wifi.supplicant@1.1.vendor \
++    android.hardware.wifi.supplicant@1.2.vendor \
++    android.hardware.wifi.hostapd@1.0.vendor \
++    android.hardware.wifi.hostapd@1.1.vendor \
++    libcompiler_rt-v29 \
++    libnl.vendor \
++    libssl.vendor \
++    libwifi-system-iface.vendor
++
+ # Inherit the proprietary files
+ $(call inherit-product-if-exists, vendor/amazon/mt8695-common/mt8695-common-vendor.mk)
+diff --git a/proprietary-files.txt b/proprietary-files.txt
+index 537fe27..7ba7540 100644
+--- a/proprietary-files.txt
++++ b/proprietary-files.txt
+@@ -127,3 +127,104 @@ vendor/lib/vendor.mediatek.hardware.keymaster_attestation@1.1.so
+ 
+ # Ladder - from ares-user 13 TP1A.220624.014 V14.0.2.0.TKJCNXM release-keys
+ vendor/lib/libladder.so|ab3c533149a4e7706e9027b1a0fe72fc12bfdf24
++
++# Project Sheldon M3: ported from the LOS 20 sheldon tree
++
++# Audio
++system/lib/fireos.hardware.avsync@1.0.so;MODULE_SUFFIX=_system;DISABLE_CHECKELF
++system/lib/libavsyncdapter.so
++system/lib/libaudiohwsync.so
++vendor/bin/avsyncservice
++vendor/bin/hw/fireos.hardware.localtime@1.0-service
++vendor/etc/init/avsyncservice.rc
++vendor/etc/init/fireos.hardware.localtime@1.0-service.rc
++vendor/lib/fireos.hardware.avsync@1.0.so
++vendor/lib/fireos.hardware.localtime@1.0.so
++vendor/lib/hw/fireos.hardware.avsync@1.0-impl.so
++vendor/lib/libavsyncwrapper.so
++
++# Bluetooth
++vendor/bin/btmac
++vendor/bin/hw/android.hardware.bluetooth@1.0-service-mediatek
++vendor/etc/init/android.hardware.bluetooth@1.0-service-mediatek.rc
++vendor/etc/init/btmac.rc
++vendor/lib/hw/android.hardware.bluetooth@1.0-impl-mediatek.so
++vendor/lib/libbluetooth_mtk.so
++vendor/lib/libbt-vendor.so
++
++# DRM
++vendor/lib/libplayready.so
++vendor/lib/mediadrm/libplayreadydrmplugin.so
++
++# Gatekeeper
++vendor/lib/hw/gatekeeper.mt8695.so
++vendor/lib/hw/libSoftGatekeeper.so
++
++# IDME
++vendor/bin/hw/fireos.hardware.idme@1.1-service
++vendor/bin/idme
++vendor/etc/init/fireos.hardware.idme@1.1-service.rc
++vendor/lib/fireos.hardware.idme@1.0.so
++vendor/lib/hw/fireos.hardware.idme@1.0-impl.so
++vendor/lib/fireos.hardware.idme@1.1.so
++vendor/lib/hw/fireos.hardware.idme@1.1-impl.so
++
++# Media
++vendor/lib/libvcodecdrv.so
++vendor/lib/libvcodec_oal.so;DISABLE_CHECKELF
++vendor/lib/libvcodec_utility.so
++vendor/lib/libvdec_app.so
++
++# Media (OMX)
++vendor/lib/libfbm.so
++vendor/lib/libMtkOmxCore.so
++vendor/lib/libMtkOmxVdecEx.so
++vendor/lib/libMtkOmxVenc.so
++vendor/lib/libstagefrighthw.so
++
++# NVRAM
++vendor/bin/nvram_daemon
++vendor/etc/init/nvram_daemon.rc
++vendor/lib/libfile_op.so
++vendor/lib/libcustom_nvram.so
++vendor/lib/libnvram_daemon_callback.so
++vendor/lib/libnvram_platform.so
++vendor/lib/libnvram.so
++vendor/lib/vendor.mediatek.hardware.nvram@1.0.so
++vendor/lib/vendor.mediatek.hardware.nvram@1.1.so
++
++# Thermal
++vendor/bin/hw/fireos.hardware.amazonthermal@1.0-service
++vendor/etc/init/fireos.hardware.amazonthermal@1.0-service.rc
++vendor/etc/.tp/.ht120.mtc
++vendor/etc/.tp/thermal.conf
++vendor/etc/.tp/thermal.off.conf
++vendor/etc/.tp/thermal.policy.conf
++vendor/lib/fireos.hardware.amazonthermal@1.0.so
++vendor/lib/fireos.hardware.amazonthermal@1.1.so
++vendor/lib/hw/fireos.hardware.amazonthermal@1.0-impl.so
++vendor/lib/hw/thermal.mt8695.so
++
++# Wi-Fi
++vendor/bin/hostapd_cli
++vendor/bin/hw/android.hardware.wifi@1.0-service-mediatek
++vendor/bin/hw/fireos.hardware.connectivity.networkpower@1.0-service
++vendor/bin/hw/hostapd
++vendor/etc/init/android.hardware.wifi@1.0-service-mediatek.rc
++vendor/etc/init/fireos.hardware.connectivity.networkpower@1.0-service.rc
++vendor/etc/init/hostapd.android.rc
++vendor/firmware/EEPROM_MT7663.bin
++vendor/firmware/TxPwrLimit_MT76x3.dat
++vendor/firmware/WIFI_RAM_CODE_MT7663.bin
++vendor/firmware/mt7663_patch_e2_hdr.bin
++vendor/firmware/pcm_allinone_lp3_1866.bin
++vendor/firmware/pcm_allinone_lp4_3200.bin
++vendor/firmware/pcm_allinone_lp4_3733.bin
++vendor/firmware/wifi.cfg
++vendor/firmware/woble_setting_7663.bin
++vendor/lib/fireos.hardware.connectivity@1.0.so
++vendor/lib/fireos.hardware.connectivity.networkpower@1.0.so
++vendor/lib/libwifi-hal.so:vendor/lib/libwifi-hal-mtk.so;FIX_SONAME
++
++# Wi-Fi (supplicant) - from maverick-user 7.0 PS7312 1271 amz-p,release-keys
++vendor/bin/hw/wpa_supplicant|e197186f5c7be6dfa3c1d4230fdbc764cbc50efe|701bfae0a898988765d277a94881c7374559d061
+diff --git a/vendor.prop b/vendor.prop
+index 4943769..fbc68ae 100644
+--- a/vendor.prop
++++ b/vendor.prop
+@@ -35,3 +35,7 @@ ro.hardware.egl=POWERVR_ROGUE
+ # Audio: the FireOS legacy HAL has a pre-Android-9 struct audio_stream_in
+ # (patches/hardware-interfaces/0002)
+ ro.vendor.audio.legacy_stream_in_o=true
++
++# USB: gadget vendor id (Project Sheldon M3), without it init.mt8695.usb.rc
++# leaves the gadget unconfigured
++ro.vendor.usb.vid=18D1
+-- 
+2.53.0
+

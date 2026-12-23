@@ -1,0 +1,60 @@
+From 930599bb2860607e8acba1d62992aea8fe71898f Mon Sep 17 00:00:00 2001
+From: Sheldon <sheldon@localhost>
+Date: Tue, 22 Dec 2026 10:25:57 +0100
+Subject: [PATCH] Bluetooth: honour own_address_type sysprop on Android
+
+bluetooth.core.gap.le.privacy.own_address_type.enabled is only read when
+the Floss-only flag floss_separate_host_privacy_and_llprivacy is set.
+Honour it on Android too when explicitly false: keep LE privacy (peer RPA
+resolution, privacy 1.2) but initiate with the public address.
+
+The Fire TV Stick (sheldon) BLE remote fails to reconnect after reboot
+(HCI 0x3E) when the host uses a resolvable private address; LOS 18.1 fixed
+it with a binary patch to libbluetooth.so. Unset sysprop: no change.
+
+Change-Id: I4c7d58020f66c098a296e29cc79fe6d2b31dc0fc
+---
+ system/main/shim/acl_api.cc     |  5 +++++
+ system/stack/btm/btm_ble_gap.cc | 10 +++++++---
+ 2 files changed, 12 insertions(+), 3 deletions(-)
+
+diff --git a/system/main/shim/acl_api.cc b/system/main/shim/acl_api.cc
+index 90d9c7b..e0ce619 100644
+--- a/system/main/shim/acl_api.cc
++++ b/system/main/shim/acl_api.cc
+@@ -98,6 +98,11 @@ void bluetooth::shim::ACL_ConfigureLePrivacy(bool is_le_privacy_enabled) {
+     if (osi_property_get_bool(PROPERTY_BLE_PRIVACY_OWN_ADDRESS_ENABLED, is_le_privacy_enabled)) {
+       address_policy = hci::LeAddressManager::AddressPolicy::USE_RESOLVABLE_ADDRESS;
+     }
++  } else if (is_le_privacy_enabled &&
++             !osi_property_get_bool(PROPERTY_BLE_PRIVACY_OWN_ADDRESS_ENABLED, true)) {
++    /* Project Sheldon: on Android too, keep LL privacy (peer RPA resolution)
++     * but initiate with the public address when the sysprop is false. */
++    address_policy = hci::LeAddressManager::AddressPolicy::USE_PUBLIC_ADDRESS;
+   }
+ 
+   hci::AddressWithType empty_address_with_type(hci::Address{},
+diff --git a/system/stack/btm/btm_ble_gap.cc b/system/stack/btm/btm_ble_gap.cc
+index 0249f97..3a77c4b 100644
+--- a/system/stack/btm/btm_ble_gap.cc
++++ b/system/stack/btm/btm_ble_gap.cc
+@@ -768,9 +768,13 @@ bool BTM_BleConfigPrivacy(bool privacy_mode) {
+     /* always set host random address, used when privacy 1.1 or priavcy 1.2 is
+      * disabled */
+     btm_cb.ble_ctr_cb.addr_mgnt_cb.own_addr_type = BLE_ADDR_RANDOM;
+-    /* This is a Floss only flag. Allow host use public address when privacy
+-     * mode is enabled by setting the sysprop false */
+-    if (com::android::bluetooth::flags::floss_separate_host_privacy_and_llprivacy()) {
++    /* Allow host use public address when privacy mode is enabled by setting
++     * the sysprop false. Upstream gates this on a Floss only flag; Project
++     * Sheldon also honours the sysprop on Android: some BLE remotes cannot
++     * reconnect to a host using a resolvable private address. Unset sysprop
++     * keeps the default (random address). */
++    if (com::android::bluetooth::flags::floss_separate_host_privacy_and_llprivacy() ||
++        !osi_property_get_bool(PROPERTY_BLE_PRIVACY_OWN_ADDRESS_ENABLED, true)) {
+       /* use public address if own address privacy is false in sysprop */
+       if (!osi_property_get_bool(PROPERTY_BLE_PRIVACY_OWN_ADDRESS_ENABLED, privacy_mode)) {
+         btm_cb.ble_ctr_cb.addr_mgnt_cb.own_addr_type = BLE_ADDR_PUBLIC;
+-- 
+2.53.0
+

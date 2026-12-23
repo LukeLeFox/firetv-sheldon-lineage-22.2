@@ -1,0 +1,530 @@
+From 3aa83f1bb6c254ded2782d4e0b84e5f035b0a722 Mon Sep 17 00:00:00 2001
+From: Sheldon <sheldon@localhost>
+Date: Wed, 23 Dec 2026 22:24:13 +0100
+Subject: [PATCH 17/17] mt8695-common: sepolicy: give every vendor service its
+ own domain
+
+18 long-running services and the one-shot tools were running as init,
+which would refuse to start them when enforcing. Bluetooth and Wi-Fi use
+the AOSP domains; the DRM, Fire OS and MediaTek services get one domain
+each, with only the accesses seen in the collected denials or required by
+their dependencies. No neverallow is disabled and no domain is permissive.
+
+persist.service.bdroid.bdaddr gets its own type: only btmac and the
+MediaTek Bluetooth HAL use it, and a vendor domain may not set
+bluetooth_prop.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ sepolicy/vendor/amzn_drmprov.te            | 12 ++++++++
+ sepolicy/vendor/amzn_xo_tool.te            |  9 ++++++
+ sepolicy/vendor/avsyncservice.te           |  9 ++++++
+ sepolicy/vendor/btmac.te                   | 18 ++++++++++++
+ sepolicy/vendor/file_contexts              | 33 ++++++++++++++++++++++
+ sepolicy/vendor/hal_bluetooth_default.te   |  6 ++++
+ sepolicy/vendor/hal_drm_default.te         |  6 ++++
+ sepolicy/vendor/hal_drm_fairplay.te        |  9 ++++++
+ sepolicy/vendor/hal_drm_widevine.te        | 12 ++++++++
+ sepolicy/vendor/hal_fireos_dha.te          | 13 +++++++++
+ sepolicy/vendor/hal_fireos_drmprov.te      | 15 ++++++++++
+ sepolicy/vendor/hal_fireos_hdcp.te         | 13 +++++++++
+ sepolicy/vendor/hal_fireos_hdmitxinfo.te   | 14 +++++++++
+ sepolicy/vendor/hal_fireos_idme.te         | 11 ++++++++
+ sepolicy/vendor/hal_fireos_localtime.te    |  9 ++++++
+ sepolicy/vendor/hal_fireos_networkpower.te |  9 ++++++
+ sepolicy/vendor/hal_fireos_thermal.te      | 17 +++++++++++
+ sepolicy/vendor/hal_mtk_hdmi.te            | 23 +++++++++++++++
+ sepolicy/vendor/hal_mtk_keymanage.te       | 14 +++++++++
+ sepolicy/vendor/kisd.te                    | 14 +++++++++
+ sepolicy/vendor/nvram_daemon.te            |  9 ++++++
+ sepolicy/vendor/pr_device_cert_id.te       | 11 ++++++++
+ sepolicy/vendor/rpmb_svc.te                | 14 +++++++++
+ sepolicy/vendor/securetime.te              | 11 ++++++++
+ 24 files changed, 311 insertions(+)
+ create mode 100644 sepolicy/vendor/amzn_drmprov.te
+ create mode 100644 sepolicy/vendor/amzn_xo_tool.te
+ create mode 100644 sepolicy/vendor/avsyncservice.te
+ create mode 100644 sepolicy/vendor/btmac.te
+ create mode 100644 sepolicy/vendor/hal_bluetooth_default.te
+ create mode 100644 sepolicy/vendor/hal_drm_default.te
+ create mode 100644 sepolicy/vendor/hal_drm_fairplay.te
+ create mode 100644 sepolicy/vendor/hal_drm_widevine.te
+ create mode 100644 sepolicy/vendor/hal_fireos_dha.te
+ create mode 100644 sepolicy/vendor/hal_fireos_drmprov.te
+ create mode 100644 sepolicy/vendor/hal_fireos_hdcp.te
+ create mode 100644 sepolicy/vendor/hal_fireos_hdmitxinfo.te
+ create mode 100644 sepolicy/vendor/hal_fireos_idme.te
+ create mode 100644 sepolicy/vendor/hal_fireos_localtime.te
+ create mode 100644 sepolicy/vendor/hal_fireos_networkpower.te
+ create mode 100644 sepolicy/vendor/hal_fireos_thermal.te
+ create mode 100644 sepolicy/vendor/hal_mtk_hdmi.te
+ create mode 100644 sepolicy/vendor/hal_mtk_keymanage.te
+ create mode 100644 sepolicy/vendor/kisd.te
+ create mode 100644 sepolicy/vendor/nvram_daemon.te
+ create mode 100644 sepolicy/vendor/pr_device_cert_id.te
+ create mode 100644 sepolicy/vendor/rpmb_svc.te
+ create mode 100644 sepolicy/vendor/securetime.te
+
+diff --git a/sepolicy/vendor/amzn_drmprov.te b/sepolicy/vendor/amzn_drmprov.te
+new file mode 100644
+index 0000000..c7d07b5
+--- /dev/null
++++ b/sepolicy/vendor/amzn_drmprov.te
+@@ -0,0 +1,12 @@
++# SPDX-FileCopyrightText: 2026 Project Sheldon
++# SPDX-License-Identifier: Apache-2.0
++
++type amzn_drmprov, domain;
++type amzn_drmprov_exec, exec_type, vendor_file_type, file_type;
++init_daemon_domain(amzn_drmprov)
++
++allow amzn_drmprov tee_device:chr_file rw_file_perms;
++
++r_dir_file(amzn_drmprov, proc_idme)
++get_prop(amzn_drmprov, vendor_rpmb_prop)
++set_prop(amzn_drmprov, vendor_amzn_drm_prop)
+diff --git a/sepolicy/vendor/amzn_xo_tool.te b/sepolicy/vendor/amzn_xo_tool.te
+new file mode 100644
+index 0000000..7ea8dac
+--- /dev/null
++++ b/sepolicy/vendor/amzn_xo_tool.te
+@@ -0,0 +1,9 @@
++# SPDX-FileCopyrightText: 2026 Project Sheldon
++# SPDX-License-Identifier: Apache-2.0
++
++type amzn_xo_tool, domain;
++type amzn_xo_tool_exec, exec_type, vendor_file_type, file_type;
++init_daemon_domain(amzn_xo_tool)
++
++r_dir_file(amzn_xo_tool, proc_idme)
++set_prop(amzn_xo_tool, vendor_amzn_xo_prop)
+diff --git a/sepolicy/vendor/avsyncservice.te b/sepolicy/vendor/avsyncservice.te
+new file mode 100644
+index 0000000..264d0f4
+--- /dev/null
++++ b/sepolicy/vendor/avsyncservice.te
+@@ -0,0 +1,9 @@
++# SPDX-FileCopyrightText: 2026 Project Sheldon
++# SPDX-License-Identifier: Apache-2.0
++
++type avsyncservice, domain;
++type avsyncservice_exec, exec_type, vendor_file_type, file_type;
++init_daemon_domain(avsyncservice)
++
++vndbinder_use(avsyncservice)
++add_service(avsyncservice, avsync_vndservice)
+diff --git a/sepolicy/vendor/btmac.te b/sepolicy/vendor/btmac.te
+new file mode 100644
+index 0000000..5beaa74
+--- /dev/null
++++ b/sepolicy/vendor/btmac.te
+@@ -0,0 +1,18 @@
++# SPDX-FileCopyrightText: 2026 Project Sheldon
++# SPDX-License-Identifier: Apache-2.0
++
++type btmac, domain;
++type btmac_exec, exec_type, vendor_file_type, file_type;
++init_daemon_domain(btmac)
++
++# btmac-once.sh runs the helper only when the address is not stored yet
++allow btmac btmac_exec:file execute_no_trans;
++allow btmac vendor_shell_exec:file rx_file_perms;
++allow btmac vendor_toolbox_exec:file rx_file_perms;
++
++hwbinder_use(btmac)
++allow btmac hal_fireos_idme_hwservice:hwservice_manager find;
++binder_call(btmac, hal_fireos_idme)
++
++# Only btmac and the Bluetooth HAL use this property
++set_prop(btmac, vendor_bdaddr_prop)
+diff --git a/sepolicy/vendor/file_contexts b/sepolicy/vendor/file_contexts
+index b6cb78b..fb606dd 100644
+--- a/sepolicy/vendor/file_contexts
++++ b/sepolicy/vendor/file_contexts
+@@ -48,6 +48,39 @@
+ /data/vendor/playready(/.*)?           u:object_r:playready_vendor_data_file:s0
+ /data/vendor/securetime(/.*)?          u:object_r:securetime_vendor_data_file:s0
+ 
++# HALs using AOSP domains
++/(vendor|system/vendor)/bin/hw/android\.hardware\.bluetooth@1\.0-service-mediatek    u:object_r:hal_bluetooth_default_exec:s0
++/(vendor|system/vendor)/bin/hw/android\.hardware\.wifi@1\.0-service-mediatek         u:object_r:hal_wifi_default_exec:s0
++
++# DRM HALs
++/(vendor|system/vendor)/bin/hw/android\.hardware\.drm@1\.1-service\.widevine         u:object_r:hal_drm_widevine_exec:s0
++/(vendor|system/vendor)/bin/hw/android\.hardware\.drm@1\.1-service\.fairplay         u:object_r:hal_drm_fairplay_exec:s0
++/(vendor|system/vendor)/bin/hw/fireos\.hardware\.hdcp@1\.0-service                   u:object_r:hal_fireos_hdcp_exec:s0
++
++# Fire OS and MediaTek HALs
++/(vendor|system/vendor)/bin/hw/fireos\.hardware\.amazonthermal@1\.0-service          u:object_r:hal_fireos_thermal_exec:s0
++/(vendor|system/vendor)/bin/hw/fireos\.hardware\.connectivity\.networkpower@1\.0-service    u:object_r:hal_fireos_networkpower_exec:s0
++/(vendor|system/vendor)/bin/hw/fireos\.hardware\.drmprov@1\.0-service                u:object_r:hal_fireos_drmprov_exec:s0
++/(vendor|system/vendor)/bin/hw/fireos\.hardware\.fireosdha@1\.0-service              u:object_r:hal_fireos_dha_exec:s0
++/(vendor|system/vendor)/bin/hw/fireos\.hardware\.hdmitxinfo@1\.0-service             u:object_r:hal_fireos_hdmitxinfo_exec:s0
++/(vendor|system/vendor)/bin/hw/fireos\.hardware\.idme@1\.1-service                   u:object_r:hal_fireos_idme_exec:s0
++/(vendor|system/vendor)/bin/hw/fireos\.hardware\.localtime@1\.0-service              u:object_r:hal_fireos_localtime_exec:s0
++/(vendor|system/vendor)/bin/hw/vendor\.mediatek\.hardware\.hdmi@1\.1-service         u:object_r:hal_mtk_hdmi_exec:s0
++/(vendor|system/vendor)/bin/hw/vendor\.mediatek\.hardware\.keymanage@1\.0-service    u:object_r:hal_mtk_keymanage_exec:s0
++
++# Daemons and one-shot tools
++/(vendor|system/vendor)/bin/avsyncservice          u:object_r:avsyncservice_exec:s0
++/(vendor|system/vendor)/bin/kisd                   u:object_r:kisd_exec:s0
++/(vendor|system/vendor)/bin/rpmb_svc               u:object_r:rpmb_svc_exec:s0
++/(vendor|system/vendor)/bin/securetime             u:object_r:securetime_exec:s0
++/(vendor|system/vendor)/bin/btmac                  u:object_r:btmac_exec:s0
++/(vendor|system/vendor)/bin/btmac-once\.sh         u:object_r:btmac_exec:s0
++/(vendor|system/vendor)/bin/nvram_daemon           u:object_r:nvram_daemon_exec:s0
++/(vendor|system/vendor)/bin/amzn_drmprov_check     u:object_r:amzn_drmprov_exec:s0
++/(vendor|system/vendor)/bin/amzn_drmprov_tool      u:object_r:amzn_drmprov_exec:s0
++/(vendor|system/vendor)/bin/amzn_xo_tool           u:object_r:amzn_xo_tool_exec:s0
++/(vendor|system/vendor)/bin/pr_device_cert_id      u:object_r:pr_device_cert_id_exec:s0
++
+ # Libraries loaded into client processes by gralloc, EGL and Vulkan
+ /(vendor|system/vendor)/lib/hw/gralloc\.mt8695\.so    u:object_r:same_process_hal_file:s0
+ /(vendor|system/vendor)/lib/hw/vulkan\.mt8695\.so    u:object_r:same_process_hal_file:s0
+diff --git a/sepolicy/vendor/hal_bluetooth_default.te b/sepolicy/vendor/hal_bluetooth_default.te
+new file mode 100644
+index 0000000..88204aa
+--- /dev/null
++++ b/sepolicy/vendor/hal_bluetooth_default.te
+@@ -0,0 +1,6 @@
++# SPDX-FileCopyrightText: 2026 Project Sheldon
++# SPDX-License-Identifier: Apache-2.0
++
++allow hal_bluetooth_default stpbt_device:chr_file rw_file_perms;
++
++get_prop(hal_bluetooth_default, vendor_bdaddr_prop)
+diff --git a/sepolicy/vendor/hal_drm_default.te b/sepolicy/vendor/hal_drm_default.te
+new file mode 100644
+index 0000000..5183ccf
+--- /dev/null
++++ b/sepolicy/vendor/hal_drm_default.te
+@@ -0,0 +1,6 @@
++# SPDX-FileCopyrightText: 2026 Project Sheldon
++# SPDX-License-Identifier: Apache-2.0
++
++# The PlayReady plugin is loaded by the generic 1.0 service
++allow hal_drm_default playready_vendor_data_file:dir create_dir_perms;
++allow hal_drm_default playready_vendor_data_file:file create_file_perms;
+diff --git a/sepolicy/vendor/hal_drm_fairplay.te b/sepolicy/vendor/hal_drm_fairplay.te
+new file mode 100644
+index 0000000..8004f0f
+--- /dev/null
++++ b/sepolicy/vendor/hal_drm_fairplay.te
+@@ -0,0 +1,9 @@
++# SPDX-FileCopyrightText: 2026 Project Sheldon
++# SPDX-License-Identifier: Apache-2.0
++
++type hal_drm_fairplay, domain;
++type hal_drm_fairplay_exec, exec_type, vendor_file_type, file_type;
++init_daemon_domain(hal_drm_fairplay)
++hal_server_domain(hal_drm_fairplay, hal_drm)
++
++vndbinder_use(hal_drm_fairplay)
+diff --git a/sepolicy/vendor/hal_drm_widevine.te b/sepolicy/vendor/hal_drm_widevine.te
+new file mode 100644
+index 0000000..967490a
+--- /dev/null
++++ b/sepolicy/vendor/hal_drm_widevine.te
+@@ -0,0 +1,12 @@
++# SPDX-FileCopyrightText: 2026 Project Sheldon
++# SPDX-License-Identifier: Apache-2.0
++
++type hal_drm_widevine, domain;
++type hal_drm_widevine_exec, exec_type, vendor_file_type, file_type;
++init_daemon_domain(hal_drm_widevine)
++hal_server_domain(hal_drm_widevine, hal_drm)
++
++vndbinder_use(hal_drm_widevine)
++
++allow hal_drm_widevine mediadrm_vendor_data_file:dir create_dir_perms;
++allow hal_drm_widevine mediadrm_vendor_data_file:file create_file_perms;
+diff --git a/sepolicy/vendor/hal_fireos_dha.te b/sepolicy/vendor/hal_fireos_dha.te
+new file mode 100644
+index 0000000..cc0b6d3
+--- /dev/null
++++ b/sepolicy/vendor/hal_fireos_dha.te
+@@ -0,0 +1,13 @@
++# SPDX-FileCopyrightText: 2026 Project Sheldon
++# SPDX-License-Identifier: Apache-2.0
++
++type hal_fireos_dha, domain;
++type hal_fireos_dha_exec, exec_type, vendor_file_type, file_type;
++init_daemon_domain(hal_fireos_dha)
++
++hwbinder_use(hal_fireos_dha)
++add_hwservice(hal_fireos_dha, hal_fireos_dha_hwservice)
++
++allow hal_fireos_dha tee_device:chr_file rw_file_perms;
++
++r_dir_file(hal_fireos_dha, proc_idme)
+diff --git a/sepolicy/vendor/hal_fireos_drmprov.te b/sepolicy/vendor/hal_fireos_drmprov.te
+new file mode 100644
+index 0000000..f7c23f9
+--- /dev/null
++++ b/sepolicy/vendor/hal_fireos_drmprov.te
+@@ -0,0 +1,15 @@
++# SPDX-FileCopyrightText: 2026 Project Sheldon
++# SPDX-License-Identifier: Apache-2.0
++
++type hal_fireos_drmprov, domain;
++type hal_fireos_drmprov_exec, exec_type, vendor_file_type, file_type;
++init_daemon_domain(hal_fireos_drmprov)
++
++hwbinder_use(hal_fireos_drmprov)
++add_hwservice(hal_fireos_drmprov, hal_fireos_drmprov_hwservice)
++
++allow hal_fireos_drmprov tee_device:chr_file rw_file_perms;
++
++r_dir_file(hal_fireos_drmprov, proc_idme)
++get_prop(hal_fireos_drmprov, vendor_rpmb_prop)
++set_prop(hal_fireos_drmprov, vendor_amzn_drm_prop)
+diff --git a/sepolicy/vendor/hal_fireos_hdcp.te b/sepolicy/vendor/hal_fireos_hdcp.te
+new file mode 100644
+index 0000000..8653d97
+--- /dev/null
++++ b/sepolicy/vendor/hal_fireos_hdcp.te
+@@ -0,0 +1,13 @@
++# SPDX-FileCopyrightText: 2026 Project Sheldon
++# SPDX-License-Identifier: Apache-2.0
++
++type hal_fireos_hdcp, domain;
++type hal_fireos_hdcp_exec, exec_type, vendor_file_type, file_type;
++init_daemon_domain(hal_fireos_hdcp)
++
++hwbinder_use(hal_fireos_hdcp)
++add_hwservice(hal_fireos_hdcp, hal_fireos_hdcp_hwservice)
++
++allow hal_fireos_hdcp tee_device:chr_file rw_file_perms;
++
++allow hal_fireos_hdcp hidl_memory_hwservice:hwservice_manager find;
+diff --git a/sepolicy/vendor/hal_fireos_hdmitxinfo.te b/sepolicy/vendor/hal_fireos_hdmitxinfo.te
+new file mode 100644
+index 0000000..dcebc42
+--- /dev/null
++++ b/sepolicy/vendor/hal_fireos_hdmitxinfo.te
+@@ -0,0 +1,14 @@
++# SPDX-FileCopyrightText: 2026 Project Sheldon
++# SPDX-License-Identifier: Apache-2.0
++
++type hal_fireos_hdmitxinfo, domain;
++type hal_fireos_hdmitxinfo_exec, exec_type, vendor_file_type, file_type;
++init_daemon_domain(hal_fireos_hdmitxinfo)
++
++hwbinder_use(hal_fireos_hdmitxinfo)
++add_hwservice(hal_fireos_hdmitxinfo, hal_fireos_hdmitxinfo_hwservice)
++
++# Thin wrapper around the MediaTek HDMI service
++allow hal_fireos_hdmitxinfo hal_mtk_hdmi_hwservice:hwservice_manager find;
++binder_call(hal_fireos_hdmitxinfo, hal_mtk_hdmi)
++binder_call(hal_mtk_hdmi, hal_fireos_hdmitxinfo)
+diff --git a/sepolicy/vendor/hal_fireos_idme.te b/sepolicy/vendor/hal_fireos_idme.te
+new file mode 100644
+index 0000000..03a4a8e
+--- /dev/null
++++ b/sepolicy/vendor/hal_fireos_idme.te
+@@ -0,0 +1,11 @@
++# SPDX-FileCopyrightText: 2026 Project Sheldon
++# SPDX-License-Identifier: Apache-2.0
++
++type hal_fireos_idme, domain;
++type hal_fireos_idme_exec, exec_type, vendor_file_type, file_type;
++init_daemon_domain(hal_fireos_idme)
++
++hwbinder_use(hal_fireos_idme)
++add_hwservice(hal_fireos_idme, hal_fireos_idme_hwservice)
++
++r_dir_file(hal_fireos_idme, proc_idme)
+diff --git a/sepolicy/vendor/hal_fireos_localtime.te b/sepolicy/vendor/hal_fireos_localtime.te
+new file mode 100644
+index 0000000..825d253
+--- /dev/null
++++ b/sepolicy/vendor/hal_fireos_localtime.te
+@@ -0,0 +1,9 @@
++# SPDX-FileCopyrightText: 2026 Project Sheldon
++# SPDX-License-Identifier: Apache-2.0
++
++type hal_fireos_localtime, domain;
++type hal_fireos_localtime_exec, exec_type, vendor_file_type, file_type;
++init_daemon_domain(hal_fireos_localtime)
++
++hwbinder_use(hal_fireos_localtime)
++add_hwservice(hal_fireos_localtime, hal_fireos_localtime_hwservice)
+diff --git a/sepolicy/vendor/hal_fireos_networkpower.te b/sepolicy/vendor/hal_fireos_networkpower.te
+new file mode 100644
+index 0000000..66b294a
+--- /dev/null
++++ b/sepolicy/vendor/hal_fireos_networkpower.te
+@@ -0,0 +1,9 @@
++# SPDX-FileCopyrightText: 2026 Project Sheldon
++# SPDX-License-Identifier: Apache-2.0
++
++type hal_fireos_networkpower, domain;
++type hal_fireos_networkpower_exec, exec_type, vendor_file_type, file_type;
++init_daemon_domain(hal_fireos_networkpower)
++
++hwbinder_use(hal_fireos_networkpower)
++add_hwservice(hal_fireos_networkpower, hal_fireos_networkpower_hwservice)
+diff --git a/sepolicy/vendor/hal_fireos_thermal.te b/sepolicy/vendor/hal_fireos_thermal.te
+new file mode 100644
+index 0000000..86d5ca3
+--- /dev/null
++++ b/sepolicy/vendor/hal_fireos_thermal.te
+@@ -0,0 +1,17 @@
++# SPDX-FileCopyrightText: 2026 Project Sheldon
++# SPDX-License-Identifier: Apache-2.0
++
++type hal_fireos_thermal, domain;
++type hal_fireos_thermal_exec, exec_type, vendor_file_type, file_type;
++init_daemon_domain(hal_fireos_thermal)
++
++hwbinder_use(hal_fireos_thermal)
++add_hwservice(hal_fireos_thermal, hal_fireos_thermal_hwservice)
++
++allow hal_fireos_thermal self:netlink_kobject_uevent_socket create_socket_perms_no_ioctl;
++
++# Reads the zones, applies the limits through cooling devices and cpufreq
++allow hal_fireos_thermal sysfs_thermal:dir r_dir_perms;
++allow hal_fireos_thermal sysfs_thermal:file rw_file_perms;
++allow hal_fireos_thermal sysfs_thermal:lnk_file r_file_perms;
++allow hal_fireos_thermal sysfs_devices_system_cpu:file rw_file_perms;
+diff --git a/sepolicy/vendor/hal_mtk_hdmi.te b/sepolicy/vendor/hal_mtk_hdmi.te
+new file mode 100644
+index 0000000..9d6fd2a
+--- /dev/null
++++ b/sepolicy/vendor/hal_mtk_hdmi.te
+@@ -0,0 +1,23 @@
++# SPDX-FileCopyrightText: 2026 Project Sheldon
++# SPDX-License-Identifier: Apache-2.0
++
++type hal_mtk_hdmi, domain;
++type hal_mtk_hdmi_exec, exec_type, vendor_file_type, file_type;
++init_daemon_domain(hal_mtk_hdmi)
++
++hwbinder_use(hal_mtk_hdmi)
++add_hwservice(hal_mtk_hdmi, hal_mtk_hdmi_hwservice)
++
++allow hal_mtk_hdmi self:netlink_kobject_uevent_socket create_socket_perms_no_ioctl;
++
++allow hal_mtk_hdmi hdmitx_device:chr_file rw_file_perms;
++
++# The selected video mode is also stored in the logo partition
++allow hal_mtk_hdmi block_device:dir search;
++allow hal_mtk_hdmi logo_block_device:blk_file rw_file_perms;
++
++# HDCP keys
++allow hal_mtk_hdmi hal_mtk_keymanage_hwservice:hwservice_manager find;
++binder_call(hal_mtk_hdmi, hal_mtk_keymanage)
++
++set_prop(hal_mtk_hdmi, vendor_mtk_hdmi_prop)
+diff --git a/sepolicy/vendor/hal_mtk_keymanage.te b/sepolicy/vendor/hal_mtk_keymanage.te
+new file mode 100644
+index 0000000..50a8c9e
+--- /dev/null
++++ b/sepolicy/vendor/hal_mtk_keymanage.te
+@@ -0,0 +1,14 @@
++# SPDX-FileCopyrightText: 2026 Project Sheldon
++# SPDX-License-Identifier: Apache-2.0
++
++type hal_mtk_keymanage, domain;
++type hal_mtk_keymanage_exec, exec_type, vendor_file_type, file_type;
++init_daemon_domain(hal_mtk_keymanage)
++
++hwbinder_use(hal_mtk_keymanage)
++add_hwservice(hal_mtk_keymanage, hal_mtk_keymanage_hwservice)
++
++allow hal_mtk_keymanage tee_device:chr_file rw_file_perms;
++
++allow hal_mtk_keymanage key_provisioning_vendor_data_file:dir rw_dir_perms;
++allow hal_mtk_keymanage key_provisioning_vendor_data_file:file create_file_perms;
+diff --git a/sepolicy/vendor/kisd.te b/sepolicy/vendor/kisd.te
+new file mode 100644
+index 0000000..1322e9f
+--- /dev/null
++++ b/sepolicy/vendor/kisd.te
+@@ -0,0 +1,14 @@
++# SPDX-FileCopyrightText: 2026 Project Sheldon
++# SPDX-License-Identifier: Apache-2.0
++
++type kisd, domain;
++type kisd_exec, exec_type, vendor_file_type, file_type;
++init_daemon_domain(kisd)
++
++allow kisd tee_device:chr_file rw_file_perms;
++
++# Key blocks, installed into the TEE
++allow kisd block_device:dir search;
++allow kisd { dkb_block_device kb_block_device }:blk_file rw_file_perms;
++allow kisd key_provisioning_vendor_data_file:dir rw_dir_perms;
++allow kisd key_provisioning_vendor_data_file:file create_file_perms;
+diff --git a/sepolicy/vendor/nvram_daemon.te b/sepolicy/vendor/nvram_daemon.te
+new file mode 100644
+index 0000000..3239f96
+--- /dev/null
++++ b/sepolicy/vendor/nvram_daemon.te
+@@ -0,0 +1,9 @@
++# SPDX-FileCopyrightText: 2026 Project Sheldon
++# SPDX-License-Identifier: Apache-2.0
++
++type nvram_daemon, domain;
++type nvram_daemon_exec, exec_type, vendor_file_type, file_type;
++init_daemon_domain(nvram_daemon)
++
++allow nvram_daemon mnt_vendor_file:dir r_dir_perms;
++allow nvram_daemon mtk_adc_cali_device:chr_file rw_file_perms;
+diff --git a/sepolicy/vendor/pr_device_cert_id.te b/sepolicy/vendor/pr_device_cert_id.te
+new file mode 100644
+index 0000000..2c5f886
+--- /dev/null
++++ b/sepolicy/vendor/pr_device_cert_id.te
+@@ -0,0 +1,11 @@
++# SPDX-FileCopyrightText: 2026 Project Sheldon
++# SPDX-License-Identifier: Apache-2.0
++
++type pr_device_cert_id, domain;
++type pr_device_cert_id_exec, exec_type, vendor_file_type, file_type;
++init_daemon_domain(pr_device_cert_id)
++
++allow pr_device_cert_id tee_device:chr_file rw_file_perms;
++
++allow pr_device_cert_id playready_vendor_data_file:dir rw_dir_perms;
++allow pr_device_cert_id playready_vendor_data_file:file create_file_perms;
+diff --git a/sepolicy/vendor/rpmb_svc.te b/sepolicy/vendor/rpmb_svc.te
+new file mode 100644
+index 0000000..abbd94e
+--- /dev/null
++++ b/sepolicy/vendor/rpmb_svc.te
+@@ -0,0 +1,14 @@
++# SPDX-FileCopyrightText: 2026 Project Sheldon
++# SPDX-License-Identifier: Apache-2.0
++
++type rpmb_svc, domain;
++type rpmb_svc_exec, exec_type, vendor_file_type, file_type;
++init_daemon_domain(rpmb_svc)
++
++allow rpmb_svc tee_device:chr_file rw_file_perms;
++
++allow rpmb_svc block_device:dir search;
++allow rpmb_svc rpmb_block_device:blk_file rw_file_perms;
++allow rpmb_svc sysfs_mmc_cid:file r_file_perms;
++
++set_prop(rpmb_svc, vendor_rpmb_prop)
+diff --git a/sepolicy/vendor/securetime.te b/sepolicy/vendor/securetime.te
+new file mode 100644
+index 0000000..c611c00
+--- /dev/null
++++ b/sepolicy/vendor/securetime.te
+@@ -0,0 +1,11 @@
++# SPDX-FileCopyrightText: 2026 Project Sheldon
++# SPDX-License-Identifier: Apache-2.0
++
++type securetime, domain;
++type securetime_exec, exec_type, vendor_file_type, file_type;
++init_daemon_domain(securetime)
++
++allow securetime tee_device:chr_file rw_file_perms;
++
++allow securetime securetime_vendor_data_file:dir rw_dir_perms;
++allow securetime securetime_vendor_data_file:file create_file_perms;
+-- 
+2.53.0
+

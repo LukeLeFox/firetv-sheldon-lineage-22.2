@@ -1,0 +1,30 @@
+From 26f9c8cfd19bc858d750b6ea03a0cc428661ed30 Mon Sep 17 00:00:00 2001
+From: Sheldon <sheldon@localhost>
+Date: Mon, 21 Dec 2026 17:00:05 +0100
+Subject: [PATCH] sheldon: match cache and userdata sizes to the device
+
+Values from /proc/partitions on a sheldon (S3L46N) running LOS 18.1:
+cache 524288 KiB (was 16 GiB), userdata 5369839 KiB (was 5371695 KiB,
+1.8 MiB larger than the partition). system/vendor already matched.
+---
+ BoardConfig.mk | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/BoardConfig.mk b/BoardConfig.mk
+index 5211a24..a394128 100644
+--- a/BoardConfig.mk
++++ b/BoardConfig.mk
+@@ -6,8 +6,8 @@
+ DEVICE_PATH := device/amazon/sheldon
+ 
+ # Partitions
+-BOARD_CACHEIMAGE_PARTITION_SIZE := 17179869184
+-BOARD_USERDATAIMAGE_PARTITION_SIZE := 5500615680
++BOARD_CACHEIMAGE_PARTITION_SIZE := 536870912
++BOARD_USERDATAIMAGE_PARTITION_SIZE := 5498715136
+ BOARD_SYSTEMIMAGE_PARTITION_SIZE := 1572864000
+ 
+ # Inherit from mt8695-common
+-- 
+2.53.0
+
