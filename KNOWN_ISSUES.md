@@ -22,4 +22,6 @@
 - HDMI-CEC
 - Full-length films and days of uptime
 - Bluetooth devices other than the Amazon remote
+- Google apps, and Google or Play certification, which this build does not have
+- Installation by anyone else, or on a device prepared in another way
 - A build from scratch with these instructions

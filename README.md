@@ -2,7 +2,10 @@
 
 Sources for an unofficial, work-in-progress port of LineageOS 22.2 (Android 15) to the Amazon Fire TV Stick 3rd Gen and Lite (MediaTek MT8695).
 
-This repository holds patches, pinned manifests, build scripts and documentation. It contains **no ROM image and no proprietary files**.
+> [!WARNING]
+> **Only a debug pre-release is available.** It is meant for testers who can recover from a device that does not boot, not for daily use.
+
+This repository holds patches, pinned manifests, build scripts and documentation. The installable zip and the full kernel source are on the [Releases](https://github.com/LukeLeFox/firetv-sheldon-lineage-22.2/releases) page. **The zip contains proprietary files that this project has no licence to redistribute:** see [PROPRIETARY.md](PROPRIETARY.md).
 
 ## Please read first
 
@@ -30,9 +33,12 @@ What does not work, or is unknown, is in [KNOWN_ISSUES.md](KNOWN_ISSUES.md).
 
 | Path | What it is |
 |---|---|
+| [INSTALL.md](INSTALL.md) | Requirements, installation and recovery |
 | [BUILDING.md](BUILDING.md) | How to recreate the source tree and build it |
 | [KNOWN_ISSUES.md](KNOWN_ISSUES.md) | Known problems, trade-offs and untested areas |
 | [docs/SELINUX.md](docs/SELINUX.md) | State of the SELinux policy |
+| [SOURCES.md](SOURCES.md) | Where the source of the released image is |
+| [PROPRIETARY.md](PROPRIETARY.md) | Files in the image that are not open source |
 | [CREDITS.md](CREDITS.md) | The work this port is based on |
 | `patches/` | One directory per project, in `git format-patch` format |
 | `manifests/` | Local manifest, and LineageOS 22.2 pinned by commit |
@@ -45,4 +51,4 @@ Include the model (**sheldon** or **sheldonp**), the build, and what you were do
 
 ## Licences
 
-Each patch is under the licence of the project it applies to: GPL-2.0 for the kernel, Apache-2.0 for the LineageOS, AOSP and device trees, unless a file says otherwise. The scripts and documentation in this repository are under the [MIT licence](LICENSE).
+Each patch is under the licence of the project it applies to: GPL-2.0 for the kernel, Apache-2.0 for the LineageOS, AOSP and device trees, unless a file says otherwise. The scripts and documentation in this repository are under the [MIT licence](LICENSE). None of these licences covers the proprietary files in the zip.

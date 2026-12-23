@@ -49,7 +49,7 @@ The kernel is Linux 4.4 from amazon-oss (`lineage-22.1/cip`, `b9dafff4a5df`), me
 
 ## 5. Proprietary files
 
-They are not in this repository and we have no licence to redistribute them. Extract them from a system you already have. The builds use the files of LineageOS 20 for this device, which come from Fire OS.
+They are not in this repository: see [PROPRIETARY.md](PROPRIETARY.md). Extract them from a system you already have. The builds use the files of LineageOS 20 for this device, which come from Fire OS.
 
 Put its `system` and `vendor` directories side by side in one directory, then:
 
