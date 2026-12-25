@@ -6,10 +6,12 @@
 - **`wpa_supplicant` aborts when Wi-Fi is turned off or the device shuts down.** It is a prebuilt Amazon binary. It restarts, and no visible effect was found.
 - **Netflix and Disney+ refuse to play while root ADB is on.** Plain USB debugging is fine.
 - Prime Video may show occasional stutter.
+- **The video codec service crashed once, 18 seconds after it started at boot,** inside the proprietary `libMtkOmxVdecEx.so`. It restarted by itself and played protected video afterwards. If it happens during playback, the video will stop.
+- **Slow, laggy YouTube playback on the Lite,** [reported by one user](https://github.com/LukeLeFox/firetv-sheldon-lineage-22.2/issues/1) on the 2026-12-23 build. Not investigated yet.
 
 ## Security trade-offs
 
-- SELinux is permissive: see [docs/SELINUX.md](docs/SELINUX.md).
+- SELinux is enforcing since the 2026-12-24 build, but this is a `userdebug` build, where root can turn it off. See [docs/SELINUX.md](docs/SELINUX.md).
 - `userdebug`, signed with the public test keys. **Anyone can sign an update that such a build accepts.** Root can be enabled through ADB. USB debugging is off by default.
 - The hardened allocator (Scudo) is replaced by jemalloc, because some old vendor libraries crash with it.
 - The 4.4 kernel reports itself as 4.19.236 to eBPF, because Android 15 refuses to start networking on older versions.
@@ -18,10 +20,11 @@
 
 ## Not tested
 
-- Fire TV Stick Lite (sheldon)
+- Fire TV Stick Lite (sheldon), by us. The enforcing build has no report from a Lite yet
+- Magisk or other root solutions, by us
 - HDMI-CEC
-- Full-length films and days of uptime
+- Long Netflix and Prime Video sessions, a night in standby, and days of uptime
 - Bluetooth devices other than the Amazon remote
 - Google apps, and Google or Play certification, which this build does not have
-- Installation by anyone else, or on a device prepared in another way
+- Devices prepared in another way
 - A build from scratch with these instructions

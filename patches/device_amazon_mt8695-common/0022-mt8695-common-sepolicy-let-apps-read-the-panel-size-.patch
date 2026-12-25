@@ -1,0 +1,89 @@
+From df716ddcd81d6f0096e31d040cfcffc79c803e92 Mon Sep 17 00:00:00 2001
+From: Sheldon <sheldon@localhost>
+Date: Thu, 24 Dec 2026 07:40:16 +0100
+Subject: [PATCH 22/22] mt8695-common: sepolicy: let apps read the panel size
+ and the Netflix model
+
+vendor.display-size is read by media players and the WebView, and
+ro.vendor.nrdp.* identifies the device to Netflix. Apps may not read the
+default vendor property types.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ sepolicy/vendor/app.te            | 8 ++++++++
+ sepolicy/vendor/hal_mtk_hdmi.te   | 1 +
+ sepolicy/vendor/property.te       | 4 ++++
+ sepolicy/vendor/property_contexts | 3 ++-
+ sepolicy/vendor/vendor_init.te    | 1 +
+ 5 files changed, 16 insertions(+), 1 deletion(-)
+ create mode 100644 sepolicy/vendor/app.te
+
+diff --git a/sepolicy/vendor/app.te b/sepolicy/vendor/app.te
+new file mode 100644
+index 0000000..ebd9229
+--- /dev/null
++++ b/sepolicy/vendor/app.te
+@@ -0,0 +1,8 @@
++# SPDX-FileCopyrightText: 2026 Project Sheldon
++# SPDX-License-Identifier: Apache-2.0
++
++# Panel size, read by media players and the WebView
++get_prop(appdomain, vendor_display_size_prop)
++
++# Device model for Netflix
++get_prop(appdomain, vendor_nrdp_prop)
+diff --git a/sepolicy/vendor/hal_mtk_hdmi.te b/sepolicy/vendor/hal_mtk_hdmi.te
+index add2c7a..0fc52e4 100644
+--- a/sepolicy/vendor/hal_mtk_hdmi.te
++++ b/sepolicy/vendor/hal_mtk_hdmi.te
+@@ -21,5 +21,6 @@ allow hal_mtk_hdmi hal_mtk_keymanage_hwservice:hwservice_manager find;
+ binder_call(hal_mtk_hdmi, hal_mtk_keymanage)
+ 
+ set_prop(hal_mtk_hdmi, vendor_mtk_hdmi_prop)
++set_prop(hal_mtk_hdmi, vendor_display_size_prop)
+ 
+ get_prop(hal_mtk_hdmi, hwservicemanager_prop)
+diff --git a/sepolicy/vendor/property.te b/sepolicy/vendor/property.te
+index 0e226ea..4eff2fe 100644
+--- a/sepolicy/vendor/property.te
++++ b/sepolicy/vendor/property.te
+@@ -11,3 +11,7 @@ vendor_internal_prop(vendor_mtk_omx_prop)
+ vendor_internal_prop(vendor_playready_prop)
+ vendor_internal_prop(vendor_rpmb_prop)
+ vendor_internal_prop(vendor_wifi_config_prop)
++
++# Read by apps
++vendor_public_prop(vendor_display_size_prop)
++vendor_public_prop(vendor_nrdp_prop)
+diff --git a/sepolicy/vendor/property_contexts b/sepolicy/vendor/property_contexts
+index 7cae208..784a1bb 100644
+--- a/sepolicy/vendor/property_contexts
++++ b/sepolicy/vendor/property_contexts
+@@ -16,10 +16,11 @@ persist.service.bdroid.bdaddr     u:object_r:vendor_bdaddr_prop:s0 exact string
+ persist.wifi.rssi.thresholds      u:object_r:vendor_wifi_config_prop:s0
+ ro.amzn_drm.                      u:object_r:vendor_amzn_drm_prop:s0
+ ro.vendor.playready_device_cert_  u:object_r:vendor_playready_prop:s0
++ro.vendor.nrdp.                   u:object_r:vendor_nrdp_prop:s0
+ ro.vendor.amzn_drm_restore_from   u:object_r:vendor_amzn_drm_prop:s0
+ sys.amzn_drm.                     u:object_r:vendor_amzn_drm_prop:s0
+ ro.amzn_xo.                       u:object_r:vendor_amzn_xo_prop:s0
+ tunnelmode.                       u:object_r:vendor_audio_config_prop:s0
+ vendor.amzn_drm.                  u:object_r:vendor_amzn_drm_prop:s0
+-vendor.display-size               u:object_r:vendor_mtk_hdmi_prop:s0
++vendor.display-size               u:object_r:vendor_display_size_prop:s0 exact string
+ vendor.rpmb.                      u:object_r:vendor_rpmb_prop:s0
+diff --git a/sepolicy/vendor/vendor_init.te b/sepolicy/vendor/vendor_init.te
+index 229b01f..b2736c6 100644
+--- a/sepolicy/vendor/vendor_init.te
++++ b/sepolicy/vendor/vendor_init.te
+@@ -3,6 +3,7 @@
+ 
+ allow vendor_init { proc_vm_tuning proc_wdk }:file w_file_perms;
+ set_prop(vendor_init, vendor_amzn_drm_prop)
++set_prop(vendor_init, vendor_nrdp_prop)
+ set_prop(vendor_init, vendor_wifi_config_prop)
+ 
+ # "disablesuspend" wake lock, from init.project.rc
+-- 
+2.53.0
+

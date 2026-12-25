@@ -1,0 +1,29 @@
+From ca848d66d310f393f3e893e6ccd6a2ea6e0aa1b2 Mon Sep 17 00:00:00 2001
+From: Sheldon <sheldon@localhost>
+Date: Thu, 24 Dec 2026 15:02:33 +0100
+Subject: [PATCH 23/24] mt8695-common: sepolicy: label the audio HAL dump
+ switch
+
+The audio HAL reads audio.af.sink.output.dump for every buffer it writes.
+Without a label each read is denied and logged during playback.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ sepolicy/vendor/property_contexts | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/sepolicy/vendor/property_contexts b/sepolicy/vendor/property_contexts
+index 784a1bb..40a85f0 100644
+--- a/sepolicy/vendor/property_contexts
++++ b/sepolicy/vendor/property_contexts
+@@ -1,6 +1,7 @@
+ # SPDX-FileCopyrightText: 2026 Project Sheldon
+ # SPDX-License-Identifier: Apache-2.0
+ 
++audio.af.sink.output.dump         u:object_r:vendor_audio_config_prop:s0 exact string
+ fos.memtrack.                     u:object_r:vendor_memtrack_config_prop:s0
+ mtk.omx.                          u:object_r:vendor_mtk_omx_prop:s0
+ persist.drmprov_check.            u:object_r:vendor_amzn_drm_prop:s0
+-- 
+2.53.0
+

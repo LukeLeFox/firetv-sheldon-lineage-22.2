@@ -9,9 +9,9 @@ This repository holds patches, pinned manifests, build scripts and documentation
 
 ## Please read first
 
-- **Tested on one device only:** a Fire TV Stick 3rd Gen (**sheldonp**), at home, with one remote, one TV and one Wi-Fi network. **Never tested on the Lite (sheldon)**: the package accepts both models, which is not proof that it works on both.
+- **Tested on one device only:** a Fire TV Stick 3rd Gen (**sheldonp**), at home, with one remote, one TV and one Wi-Fi network. **We have no Lite (sheldon) to test on.** [One user reports](https://github.com/LukeLeFox/firetv-sheldon-lineage-22.2/issues/1) that the previous, permissive build boots on it and that the remote works, with slow YouTube playback.
 - **Built with AI assistance.** Claude Code (Anthropic) did much of the porting, debugging and documentation; the builds are flashed and tested by hand. No other developer has reviewed the code yet. Reviews are welcome.
-- **Development builds, not a daily driver:** `userdebug`, SELinux **permissive**, signed with the public AOSP test keys. Do not rely on them for security.
+- **Development builds, not a daily driver:** `userdebug` and signed with the public AOSP test keys. Do not rely on them for security.
 - Unlocking and flashing can **permanently brick** the device. You do it at your own risk. **Never erase the preloader.**
 - Not affiliated with or endorsed by LineageOS, Amazon, MediaTek or Anthropic.
 
@@ -24,7 +24,8 @@ Tested on sheldonp, over several development builds. Not every item was repeated
 | Boot, setup, Wi-Fi, audio | |
 | Amazon remote over Bluetooth | Pairing, and reconnection after a reboot |
 | Hardware video decoding | H.264 and VP9 at 1080p |
-| SmartTube, Netflix, Disney+, Prime Video | Short playback tests, with root ADB off |
+| SmartTube, Netflix, Disney+, Prime Video | With root ADB off. Longest runs: SmartTube 1 hour, Disney+ 78 minutes; Netflix and Prime Video only in shorter tests |
+| SELinux enforcing | Since the 2026-12-24 build, with little use so far: see [docs/SELINUX.md](docs/SELINUX.md) |
 | TV standby and wake-up | |
 
 What does not work, or is unknown, is in [KNOWN_ISSUES.md](KNOWN_ISSUES.md).

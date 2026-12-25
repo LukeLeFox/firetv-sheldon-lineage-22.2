@@ -1,0 +1,26 @@
+From 4624c75c08f15447a1bc43d1978bfc2959738da5 Mon Sep 17 00:00:00 2001
+From: Sheldon <sheldon@localhost>
+Date: Thu, 24 Dec 2026 07:40:16 +0100
+Subject: [PATCH 21/22] mt8695-common: do not set sys.usb.vid
+
+Nothing reads it, and vendor_init may not set it once enforcing.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ rootdir/etc/init.mt8695.usb.rc | 2 --
+ 1 file changed, 2 deletions(-)
+
+diff --git a/rootdir/etc/init.mt8695.usb.rc b/rootdir/etc/init.mt8695.usb.rc
+index d028d4c..d729965 100644
+--- a/rootdir/etc/init.mt8695.usb.rc
++++ b/rootdir/etc/init.mt8695.usb.rc
+@@ -1,6 +1,4 @@
+ on boot
+-    setprop sys.usb.vid ${ro.vendor.usb.vid}
+-
+     mkdir /dev/usb-ffs 0770 shell shell
+     mkdir /dev/usb-ffs/adb 0770 shell shell
+     mkdir /config/usb_gadget/g1 0770 shell shell
+-- 
+2.53.0
+

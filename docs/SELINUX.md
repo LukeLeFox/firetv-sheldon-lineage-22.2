@@ -1,6 +1,6 @@
 # SELinux
 
-**The builds are still permissive.** `androidboot.selinux=permissive` is set in `BoardConfigCommon.mk`.
+**Builds are enforcing since 2026-12-24.** The 2026-12-23 pre-release was permissive.
 
 The device trees had no policy at all. The one here (`patches/device_amazon_mt8695-common`, from 0016) adds:
 
@@ -9,11 +9,25 @@ The device trees had no policy at all. The one here (`patches/device_amazon_mt86
 
 No `neverallow` is disabled and none of the added domains is permissive.
 
-After three boots and real use (Netflix, Disney+, Prime Video, SmartTube, standby), no denials are left from the DRM, key and other vendor services. The remaining ones come from:
+## What was tested when enforcing
 
-- `audioserver`, the audio HAL and `surfaceflinger`, reading unlabelled properties;
-- `vendor_init`, setting `sys.usb.vid`;
-- apps reading files that Android normally hides from them;
-- **`surfaceflinger` opening `/dev/trustzone` during protected playback**, through a MediaTek library. Android forbids this to system processes and the policy does not work around it. **Whether protected video still plays when enforcing is not known.**
+On one sheldonp:
 
-Enforcing has never been tried. Do not remove the permissive flag unless you can recover from a device that does not boot.
+- 5 boots with the previous development build and an enforcing boot image, then this build. Every vendor service starts in its own domain.
+- SmartTube for 1 hour, Disney+ for 78 minutes, shorter tests of Netflix and Prime Video.
+- Wi-Fi off and on, TV standby and wake-up, installing an app, the Amazon remote.
+
+Part of this was done on the previous development build, whose policy differs only by one property label.
+
+## Denials that remain
+
+- **`surfaceflinger` opening `/dev/trustzone` during protected playback**, through a MediaTek library. Android forbids this to system processes and the policy does not work around it. The access is denied and protected video plays anyway.
+- `audioserver` and the audio HAL reading a few unlabelled properties at boot. No effect found.
+- Apps reading files that Android normally hides from them.
+
+## Limits
+
+- `userdebug` build with public test keys: root can switch SELinux off, and enforcing alone does not make the build secure.
+- Little use so far, and no report from a Lite yet. A feature nobody has tried may be blocked.
+
+If something stopped working with this build, look for `avc:  denied` lines with `permissive=0` in `adb logcat -b all`, and include them in the report. Remove MAC addresses, serial numbers, network names and accounts first.
