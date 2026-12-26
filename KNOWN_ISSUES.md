@@ -5,6 +5,8 @@
 - **Wi-Fi driver panic, fix not proven.** When the access point rejected the first connection attempt, the kernel could panic about 40 seconds after boot. Seen twice. `patches/kernel/3-device/0008` makes the attempt fail instead. No panic since, but the situation has not come up again either.
 - **`wpa_supplicant` aborts when Wi-Fi is turned off or the device shuts down.** It is a prebuilt Amazon binary. It restarts, and no visible effect was found.
 - **Netflix and Disney+ refuse to play while root ADB is on.** Plain USB debugging is fine.
+- **Netflix showed a "device not compatible" notice once, when it was opened.** A full film played normally afterwards. The cause is not known.
+- **The device does not go to standby by itself.** It sleeps when the TV sends the standby command over HDMI-CEC. Once, after a restart in the evening, it stayed awake all night.
 - Prime Video may show occasional stutter.
 - **The video codec service crashed once, 18 seconds after it started at boot,** inside the proprietary `libMtkOmxVdecEx.so`. It restarted by itself and played protected video afterwards. If it happens during playback, the video will stop.
 - **Slow, laggy YouTube playback on the Lite,** [reported by one user](https://github.com/LukeLeFox/firetv-sheldon-lineage-22.2/issues/1) on the 2026-12-23 build. Not investigated yet.
@@ -20,11 +22,11 @@
 
 ## Not tested
 
-- Fire TV Stick Lite (sheldon), by us. The enforcing build has no report from a Lite yet
+- Fire TV Stick Lite (sheldon), by us. There is [one user report](https://github.com/LukeLeFox/firetv-sheldon-lineage-22.2/issues/2) of an enforcing build on a Lite: boot, Wi-Fi, a 60-second standby, HDMI-CEC, the remote and another Bluetooth device pass; streaming apps were not tested. It also mentions a possible unexplained restart. We have not seen the logs and the build date is not confirmed
 - Magisk or other root solutions, by us
-- HDMI-CEC
-- Long Netflix and Prime Video sessions, a night in standby, and days of uptime
-- Bluetooth devices other than the Amazon remote
+- HDMI-CEC, by us, apart from standby
+- Long Prime Video sessions, a night in standby, and days of uptime
+- Bluetooth devices other than the Amazon remote, by us
 - Google apps, and Google or Play certification, which this build does not have
 - Devices prepared in another way
 - A build from scratch with these instructions

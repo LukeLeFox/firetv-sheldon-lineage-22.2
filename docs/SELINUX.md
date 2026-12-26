@@ -14,8 +14,8 @@ No `neverallow` is disabled and none of the added domains is permissive.
 On one sheldonp:
 
 - 5 boots with the previous development build and an enforcing boot image, then this build. Every vendor service starts in its own domain.
-- SmartTube for 1 hour, Disney+ for 78 minutes, shorter tests of Netflix and Prime Video.
-- Wi-Fi off and on, TV standby and wake-up, installing an app, the Amazon remote.
+- Netflix for 1 h 55 min, Disney+ for 78 minutes, SmartTube for 1 hour, shorter tests of Prime Video.
+- Wi-Fi off and on, TV standby (42 minutes) and wake-up, installing an app, the Amazon remote.
 
 Part of this was done on the previous development build, whose policy differs only by one property label.
 
@@ -28,6 +28,6 @@ Part of this was done on the previous development build, whose policy differs on
 ## Limits
 
 - `userdebug` build with public test keys: root can switch SELinux off, and enforcing alone does not make the build secure.
-- Little use so far, and no report from a Lite yet. A feature nobody has tried may be blocked.
+- Little use so far, and only [one user report](https://github.com/LukeLeFox/firetv-sheldon-lineage-22.2/issues/2) from a Lite, not verified by us. A feature nobody has tried may be blocked.
 
 If something stopped working with this build, look for `avc:  denied` lines with `permissive=0` in `adb logcat -b all`, and include them in the report. Remove MAC addresses, serial numbers, network names and accounts first.
