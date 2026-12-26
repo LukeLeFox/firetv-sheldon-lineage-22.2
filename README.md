@@ -9,7 +9,7 @@ This repository holds patches, pinned manifests, build scripts and documentation
 
 ## Please read first
 
-- **Tested on one device only:** a Fire TV Stick 3rd Gen (**sheldonp**), at home, with one remote, one TV and one Wi-Fi network. **We have no Lite (sheldon) to test on.** [One user reports](https://github.com/LukeLeFox/firetv-sheldon-lineage-22.2/issues/1) that the previous, permissive build boots on it and that the remote works, with slow YouTube playback. The same user sent [a second report](https://github.com/LukeLeFox/firetv-sheldon-lineage-22.2/issues/2) with SELinux enforcing: see [KNOWN_ISSUES.md](KNOWN_ISSUES.md#not-tested).
+- **Tested on one device only:** a Fire TV Stick 3rd Gen (**sheldonp**), at home, with one remote, one TV and one Wi-Fi network. **We have no Lite (sheldon) to test on.** A user has tested it on one: see [Reported on the Lite](#reported-on-the-lite-sheldon).
 - **Built with AI assistance.** Claude Code (Anthropic) did much of the porting, debugging and documentation; the builds are flashed and tested by hand. No other developer has reviewed the code yet. Reviews are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md).
 - **Development builds, not a daily driver:** `userdebug` and signed with the public AOSP test keys. Do not rely on them for security.
 - Unlocking and flashing can **permanently brick** the device. You do it at your own risk. **Never erase the preloader.**
@@ -28,6 +28,18 @@ Tested on sheldonp, over several development builds. Not every item was repeated
 | SELinux enforcing | Since the 2026-12-24 build, with little use so far: see [docs/SELINUX.md](docs/SELINUX.md) |
 | TV standby and wake-up | Follows the TV through HDMI-CEC. Longest standby checked: 42 minutes |
 
+### Reported on the Lite (sheldon)
+
+From one user, not verified by us. Details and problems: [docs/LITE_REPORTS.md](docs/LITE_REPORTS.md).
+
+| Test | Result |
+|---|---|
+| Boot, Wi-Fi off and on, installing an app | Pass |
+| Amazon remote, and another Bluetooth device | Pass |
+| HDMI-CEC, TV standby (60 seconds) and wake-up | Pass |
+| YouTube | Slow and laggy |
+| SmartTube, Netflix, Disney+, Prime Video | Not tested yet |
+
 What does not work, or is unknown, is in [KNOWN_ISSUES.md](KNOWN_ISSUES.md).
 
 ## Contents
@@ -39,6 +51,7 @@ What does not work, or is unknown, is in [KNOWN_ISSUES.md](KNOWN_ISSUES.md).
 | [KNOWN_ISSUES.md](KNOWN_ISSUES.md) | Known problems, trade-offs and untested areas |
 | [docs/SELINUX.md](docs/SELINUX.md) | State of the SELinux policy |
 | [docs/VENDOR_BINARIES.md](docs/VENDOR_BINARIES.md) | Defects in the MediaTek and Amazon binaries, and workarounds |
+| [docs/LITE_REPORTS.md](docs/LITE_REPORTS.md) | Test reports from the Lite |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | How to help and how changes are checked |
 | [SOURCES.md](SOURCES.md) | Where the source of the released image is |
 | [PROPRIETARY.md](PROPRIETARY.md) | Files in the image that are not open source |

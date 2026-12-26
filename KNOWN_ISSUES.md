@@ -12,6 +12,7 @@ Defects inside the MediaTek and Amazon binaries, and how we work around them, ar
 - Prime Video may show occasional stutter.
 - **The video codec service crashed once, 18 seconds after it started at boot,** inside the proprietary `libMtkOmxVdecEx.so`. It restarted by itself and played protected video afterwards. If it happens during playback, the video will stop.
 - **Slow, laggy YouTube playback on the Lite,** [reported by one user](https://github.com/LukeLeFox/firetv-sheldon-lineage-22.2/issues/1) on the 2026-12-23 build. Not investigated yet.
+- **Possible unexplained restart and a Google Play services crash on the Lite,** reported by one user. Not explained yet: see [docs/LITE_REPORTS.md](docs/LITE_REPORTS.md).
 
 ## Security trade-offs
 
@@ -24,11 +25,11 @@ Defects inside the MediaTek and Amazon binaries, and how we work around them, ar
 
 ## Not tested
 
-- Fire TV Stick Lite (sheldon), by us. There is [one user report](https://github.com/LukeLeFox/firetv-sheldon-lineage-22.2/issues/2) of an enforcing build on a Lite: boot, Wi-Fi, a 60-second standby, HDMI-CEC, the remote and another Bluetooth device pass; streaming apps were not tested. It also mentions a possible unexplained restart. We have not seen the logs and the build date is not confirmed
-- Magisk or other root solutions, by us
-- HDMI-CEC, by us, apart from standby
+- Fire TV Stick Lite (sheldon), by us. A user has: see [docs/LITE_REPORTS.md](docs/LITE_REPORTS.md). Streaming apps are still untested there
+- Magisk or other root solutions, by us. On the Lite, a user found that Magisk 30.7 works and 31.1 causes a bootloop
+- HDMI-CEC, by us, apart from standby. Reported as working on the Lite
 - Long Prime Video sessions, a night in standby, and days of uptime
-- Bluetooth devices other than the Amazon remote, by us
+- Bluetooth devices other than the Amazon remote, by us. One is reported as working on the Lite
 - Google apps, and Google or Play certification, which this build does not have
 - Devices prepared in another way
 - A build from scratch with these instructions
