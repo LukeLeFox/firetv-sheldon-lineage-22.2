@@ -1,9 +1,11 @@
 # Known issues
 
+Defects inside the MediaTek and Amazon binaries, and how we work around them, are in [docs/VENDOR_BINARIES.md](docs/VENDOR_BINARIES.md).
+
 ## Problems
 
 - **Wi-Fi driver panic, fix not proven.** When the access point rejected the first connection attempt, the kernel could panic about 40 seconds after boot. Seen twice. `patches/kernel/3-device/0008` makes the attempt fail instead. No panic since, but the situation has not come up again either.
-- **`wpa_supplicant` aborts when Wi-Fi is turned off or the device shuts down.** It is a prebuilt Amazon binary. It restarts, and no visible effect was found.
+- **`wpa_supplicant` aborts when Wi-Fi is turned off or the device shuts down.** It is a prebuilt Amazon binary. It restarts, and no visible effect was found. **Worked around in the sources, not in the 2026-12-24 zip:** see [docs/VENDOR_BINARIES.md](docs/VENDOR_BINARIES.md).
 - **Netflix and Disney+ refuse to play while root ADB is on.** Plain USB debugging is fine.
 - **Netflix showed a "device not compatible" notice once, when it was opened.** A full film played normally afterwards. The cause is not known.
 - **The device does not go to standby by itself.** It sleeps when the TV sends the standby command over HDMI-CEC. Once, after a restart in the evening, it stayed awake all night.

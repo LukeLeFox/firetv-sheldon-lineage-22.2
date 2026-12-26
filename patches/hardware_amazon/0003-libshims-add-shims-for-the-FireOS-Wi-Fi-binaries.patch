@@ -1,0 +1,129 @@
+From 5e04471e337c195872aa1f4a4da2b7abfc0b5b0e Mon Sep 17 00:00:00 2001
+From: Sheldon <sheldon@localhost>
+Date: Sat, 26 Dec 2026 14:15:21 +0100
+Subject: [PATCH] libshims: add shims for the FireOS Wi-Fi binaries
+
+libutils_refbase_shim: wpa_supplicant deletes a HIDL object that is still
+referenced when it exits, which is fatal since Android 14. Then it would
+crash in the static destructors of libhidlbase, so skip them.
+libc_closedir_shim: the Wi-Fi HAL closes the descriptor of an opendir()
+directly, which fdsan reports with a crash dump.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ libshims/Android.bp                   | 16 ++++++++++
+ libshims/libc_closedir/close.cpp      | 26 ++++++++++++++++
+ libshims/libutils_refbase/RefBase.cpp | 44 +++++++++++++++++++++++++++
+ 3 files changed, 86 insertions(+)
+ create mode 100644 libshims/libc_closedir/close.cpp
+ create mode 100644 libshims/libutils_refbase/RefBase.cpp
+
+diff --git a/libshims/Android.bp b/libshims/Android.bp
+index d31b68b..a011e7c 100644
+--- a/libshims/Android.bp
++++ b/libshims/Android.bp
+@@ -37,3 +37,19 @@ cc_library_shared {
+     srcs: ["libunwindstack/Maps.cpp"],
+     vendor: true,
+ }
++
++cc_library_shared {
++    name: "libutils_refbase_shim",
++    srcs: ["libutils_refbase/RefBase.cpp"],
++    vendor: true,
++    shared_libs: [
++        "liblog",
++        "libutils",
++    ],
++}
++
++cc_library_shared {
++    name: "libc_closedir_shim",
++    srcs: ["libc_closedir/close.cpp"],
++    vendor: true,
++}
+diff --git a/libshims/libc_closedir/close.cpp b/libshims/libc_closedir/close.cpp
+new file mode 100644
+index 0000000..c1439e1
+--- /dev/null
++++ b/libshims/libc_closedir/close.cpp
+@@ -0,0 +1,26 @@
++/*
++ * SPDX-FileCopyrightText: 2026 Project Sheldon
++ * SPDX-License-Identifier: Apache-2.0
++ */
++
++#include <android/fdsan.h>
++#include <dlfcn.h>
++#include <unistd.h>
++
++/* The FireOS Wi-Fi HAL opens a directory with opendir() and then closes only
++ * its file descriptor, never calling closedir(). fdsan reports it and asks for
++ * a crash dump every time.
++ *
++ * Close a descriptor that belongs to a DIR with the tag of its owner. As
++ * before, the DIR structure itself is leaked. Everything else goes to the real
++ * close(), so that fdsan still reports any other mistake. */
++extern "C" int close(int fd) {
++  const uint64_t tag = android_fdsan_get_owner_tag(fd);
++  /* The type is in the top byte of the tag. */
++  if ((tag >> 56) == ANDROID_FDSAN_OWNER_TYPE_DIR) {
++    return android_fdsan_close_with_tag(fd, tag);
++  }
++  using Close = int (*)(int);
++  static const auto real = reinterpret_cast<Close>(dlsym(RTLD_NEXT, "close"));
++  return real(fd);
++}
+diff --git a/libshims/libutils_refbase/RefBase.cpp b/libshims/libutils_refbase/RefBase.cpp
+new file mode 100644
+index 0000000..4da49c2
+--- /dev/null
++++ b/libshims/libutils_refbase/RefBase.cpp
+@@ -0,0 +1,44 @@
++/*
++ * SPDX-FileCopyrightText: 2026 Project Sheldon
++ * SPDX-License-Identifier: Apache-2.0
++ */
++
++#define LOG_TAG "libutils_refbase_shim"
++
++#include <dlfcn.h>
++#include <log/log.h>
++#include <stdlib.h>
++#include <unistd.h>
++#include <utils/RefBase.h>
++
++/* When it exits, the FireOS wpa_supplicant deletes its FastConnect HIDL object
++ * with a plain delete, while hwbinder still holds strong references to it.
++ * Up to Android 13 ~RefBase() ignored that; since Android 14 it aborts.
++ *
++ * Skip ~RefBase() for such an object, which leaks its counters: the process is
++ * exiting anyway. Every other object goes to the real destructor.
++ *
++ * Then, once main() returns, leave without running the static destructors.
++ * hwbinder still points to the deleted object, and libhidlbase would crash on
++ * its text buffers: libhidlbase-v32 is loaded too, and both use one copy.
++ * By then wpa_supplicant has completed its own cleanup.
++ *
++ * On 32-bit ARM, C++ destructors return "this". */
++extern "C" void *_ZN7android7RefBaseD2Ev(void *thisptr) {
++  using Destructor = void *(*)(void *);
++  static const auto real = reinterpret_cast<Destructor>(
++      dlsym(RTLD_NEXT, "_ZN7android7RefBaseD2Ev"));
++  LOG_ALWAYS_FATAL_IF(real == nullptr, "~RefBase() not found in libutils");
++
++  /* RefBase::INITIAL_STRONG_VALUE: never owned by an sp<>, not an error. */
++  constexpr int32_t kInitialStrongValue = 1 << 28;
++  const int32_t strong =
++      static_cast<const android::RefBase *>(thisptr)->getStrongCount();
++  if (strong != 0 && strong != kInitialStrongValue) {
++    ALOGW("object %p deleted with strong count %d, ignored", thisptr, strong);
++    /* Registered last, so it runs before every static destructor. */
++    atexit([] { _exit(0); });
++    return thisptr;
++  }
++  return real(thisptr);
++}
+-- 
+2.53.0
+

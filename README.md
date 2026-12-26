@@ -10,7 +10,7 @@ This repository holds patches, pinned manifests, build scripts and documentation
 ## Please read first
 
 - **Tested on one device only:** a Fire TV Stick 3rd Gen (**sheldonp**), at home, with one remote, one TV and one Wi-Fi network. **We have no Lite (sheldon) to test on.** [One user reports](https://github.com/LukeLeFox/firetv-sheldon-lineage-22.2/issues/1) that the previous, permissive build boots on it and that the remote works, with slow YouTube playback. The same user sent [a second report](https://github.com/LukeLeFox/firetv-sheldon-lineage-22.2/issues/2) with SELinux enforcing: see [KNOWN_ISSUES.md](KNOWN_ISSUES.md#not-tested).
-- **Built with AI assistance.** Claude Code (Anthropic) did much of the porting, debugging and documentation; the builds are flashed and tested by hand. No other developer has reviewed the code yet. Reviews are welcome.
+- **Built with AI assistance.** Claude Code (Anthropic) did much of the porting, debugging and documentation; the builds are flashed and tested by hand. No other developer has reviewed the code yet. Reviews are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md).
 - **Development builds, not a daily driver:** `userdebug` and signed with the public AOSP test keys. Do not rely on them for security.
 - Unlocking and flashing can **permanently brick** the device. You do it at your own risk. **Never erase the preloader.**
 - Not affiliated with or endorsed by LineageOS, Amazon, MediaTek or Anthropic.
@@ -38,6 +38,8 @@ What does not work, or is unknown, is in [KNOWN_ISSUES.md](KNOWN_ISSUES.md).
 | [BUILDING.md](BUILDING.md) | How to recreate the source tree and build it |
 | [KNOWN_ISSUES.md](KNOWN_ISSUES.md) | Known problems, trade-offs and untested areas |
 | [docs/SELINUX.md](docs/SELINUX.md) | State of the SELinux policy |
+| [docs/VENDOR_BINARIES.md](docs/VENDOR_BINARIES.md) | Defects in the MediaTek and Amazon binaries, and workarounds |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | How to help and how changes are checked |
 | [SOURCES.md](SOURCES.md) | Where the source of the released image is |
 | [PROPRIETARY.md](PROPRIETARY.md) | Files in the image that are not open source |
 | [CREDITS.md](CREDITS.md) | The work this port is based on |

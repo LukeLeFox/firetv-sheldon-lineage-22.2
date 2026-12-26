@@ -1,0 +1,33 @@
+From 34c4213109eca0968506b6637f9fdcbfcbf7c275 Mon Sep 17 00:00:00 2001
+From: Sheldon <sheldon@localhost>
+Date: Sat, 26 Dec 2026 14:36:14 +0100
+Subject: [PATCH] mt8695-common: quiet the noisiest log tags
+
+During playback, five tags wrote most of the log and pushed out the useful
+lines. Keep their warnings and errors only (AudioFlinger: info and above).
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ vendor.prop | 9 +++++++++
+ 1 file changed, 9 insertions(+)
+
+diff --git a/vendor.prop b/vendor.prop
+index e8487d0..0a9e09e 100644
+--- a/vendor.prop
++++ b/vendor.prop
+@@ -92,3 +92,12 @@ ro.vendor.nrdp.validation=ninja_7
+ vendor.mtk.vdec.waitkeyframeforplay=1
+ wifi.interface=wlan0
+ zygote.critical_window.minute=10
++
++# Logging
++# Components that log several lines per video frame or audio buffer.
++# Warnings and errors are kept. To see everything: setprop log.tag.<tag> V
++persist.log.tag.AudioFlinger=I
++persist.log.tag.MTKTEEClient=W
++persist.log.tag.MTK_GRALLOC=W
++persist.log.tag.OEMCryptoCENC=W
++persist.log.tag.hwcomposer=W
+-- 
+2.53.0
+

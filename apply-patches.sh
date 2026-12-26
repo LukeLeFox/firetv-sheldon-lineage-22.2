@@ -9,9 +9,9 @@ tree=$(cd -- "${1:?usage: apply-patches.sh TREE [project...]}" && pwd); shift
 
 # path | base commit | resulting tree
 table='
-device/amazon/mt8695-common eba873aadb160fbb94934602216a6e5e119c5592 88f8828d63364a54b345b393464d85d4027102f7
+device/amazon/mt8695-common eba873aadb160fbb94934602216a6e5e119c5592 6725c62e62acd2454aebf0bf57a5aff2903debaf
 device/amazon/sheldon 4e73c480bb0477ad4ab3046c907ad786530a5df5 042d83aab5de9c0738fbec7c633293c2c24ac060
-hardware/amazon e102efa3a1e4b9c0c30070b814a17be8cf5caff4 2ab74f855332724161a9aee897a7829c4315bf3a
+hardware/amazon e102efa3a1e4b9c0c30070b814a17be8cf5caff4 7bcbc8c9454ebe8c3c9a0b36576023324b53114a
 hardware/interfaces 722793b7c3188e0debfa44c30948082a35dbbd0d 4e0bdb795f0a8e457a65f7fd5b91d1ac589a1ca1
 packages/modules/Bluetooth 91f49c7bd4d27d157a6a57970cd2331dbd440a78 d7c0812a175643e93edccb991095f357f6453ae5
 frameworks/native 83f361bdfd775e02e358d7e2ce1f60cde6f0013c 6ce1baa215283fdef4d74c3d9937f9ffeca7925a
