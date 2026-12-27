@@ -11,7 +11,9 @@ Defects inside the MediaTek and Amazon binaries, and how we work around them, ar
 - **Netflix and Disney+ refuse to play while root ADB is on.** Plain USB debugging is fine.
 - **Netflix showed a "device not compatible" notice once, when it was opened.** A full film played normally afterwards. The cause is not known.
 - **The device does not go to standby by itself.** It sleeps when the TV sends the standby command over HDMI-CEC. Once, after a restart in the evening, it stayed awake all night.
+- **Prime Video closed once during playback, on an unpublished build with Google apps.** Google Play services turn on Android's video statistics, where an arithmetic overflow ends the app. We think the display driver reported a wrong frame time, but we did not capture the value. The 2026-12-27 build fixes the overflow (`patches/frameworks_av`): our test on a PC reproduces the overflow in the original code and passes with the fix, and Prime Video then played for 1 hour with the statistics on. That is one run, after a crash seen only once. The older builds do not have the fix.
 - Prime Video may show occasional stutter.
+- **Android's key service can be slow in the first minutes after boot.** SELinux denies `keymaster` the connection to the Amazon service `kisd`. In one boot 13 key creations failed and some requests waited up to a minute. We noticed no effect in the apps. Not fixed yet.
 - **The video codec service crashed once, 18 seconds after it started at boot,** inside the proprietary `libMtkOmxVdecEx.so`. It restarted by itself and played protected video afterwards. If it happens during playback, the video will stop.
 - **Slow, laggy YouTube playback on the Lite,** [reported by one user](https://github.com/LukeLeFox/firetv-sheldon-lineage-22.2/issues/1) on the 2026-12-23 build. Not investigated yet.
 - **Possible unexplained restart and a Google Play services crash on the Lite,** reported by one user. Not explained yet: see [docs/LITE_REPORTS.md](docs/LITE_REPORTS.md).
@@ -30,8 +32,9 @@ Defects inside the MediaTek and Amazon binaries, and how we work around them, ar
 - Fire TV Stick Lite (sheldon), by us. A user has: see [docs/LITE_REPORTS.md](docs/LITE_REPORTS.md). Streaming apps are still untested there
 - Magisk or other root solutions, by us. On the Lite, a user found that Magisk 30.7 works and 31.1 causes a bootloop
 - HDMI-CEC, by us, apart from standby. Reported as working on the Lite
-- Long Prime Video sessions, and days of uptime
+- Days of uptime
+- The 2026-12-27 build without Google apps
 - Bluetooth devices other than the Amazon remote, by us. One is reported as working on the Lite
-- Google apps beyond one short test: see [docs/GAPPS.md](docs/GAPPS.md). The device is not Play certified
+- Google apps on more than one device: see [docs/GAPPS.md](docs/GAPPS.md). The device is not Play certified
 - Devices prepared in another way
 - A build from scratch with these instructions

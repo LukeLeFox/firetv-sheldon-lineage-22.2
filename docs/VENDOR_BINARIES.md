@@ -31,6 +31,13 @@ All the workarounds below are in the zip since the **2026-12-27** build.
 - **Test:** 3 crashes in 162 returns to the home screen without it, 0 in 95 with it. Not conclusive on its own.
 - **Real fix:** a corrected driver from Imagination or MediaTek.
 
+### Display driver: Prime Video closed during playback (cause not confirmed)
+
+- **Defect:** the crash was an integer overflow in Android's own video statistics (`VideoRenderQualityTracker`), which Google Play services turn on. The likely trigger is a wrong frame time from the display driver. **We did not capture the value, so this is a hypothesis.**
+- **Workaround:** Android now treats negative and very long frame durations as unknown.
+- **Test:** on a PC, a new unit test overflows in the original code and passes with the fix. On the device, 1 hour of Prime Video with the statistics on. The crash had happened only once.
+- **Side effect:** none known. A wrong frame time is ignored without a message in the log.
+
 ### Log noise
 
 During a protected film, about 85% of the log lines came from the graphics memory library (`MTK_GRALLOC`, 62%), the audio mixer (15%) and the video composer (8%), and pushed out the useful ones. They are diagnostic messages, not errors.

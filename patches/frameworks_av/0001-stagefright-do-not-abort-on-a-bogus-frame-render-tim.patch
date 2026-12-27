@@ -1,0 +1,76 @@
+From 295d7d58b74f48006b4c0be42ab70ade276997cc Mon Sep 17 00:00:00 2001
+From: Sheldon <sheldon@localhost>
+Date: Sun, 27 Dec 2026 14:48:00 +0100
+Subject: [PATCH] stagefright: do not abort on a bogus frame render time
+
+VideoRenderQualityTracker keeps frame durations in 32 bits. A bogus render
+time makes the durations wrap around, and subtracting them overflows,
+which aborts the app because libstagefright is built with the integer
+overflow sanitizer. Seen in Prime Video, in detectFrameRate(), with the
+render metrics turned on by Google Play services.
+
+Treat negative and very long durations as unknown.
+
+Test: VideoRenderQualityTracker_test
+Change-Id: Ifd67efd961938d7296116a8bf8d0e4e45fc026f7
+---
+ .../VideoRenderQualityTracker.cpp             | 10 +++++++++-
+ .../tests/VideoRenderQualityTracker_test.cpp  | 20 +++++++++++++++++++
+ 2 files changed, 29 insertions(+), 1 deletion(-)
+
+diff --git a/media/libstagefright/VideoRenderQualityTracker.cpp b/media/libstagefright/VideoRenderQualityTracker.cpp
+index bf29b1d..5527426 100644
+--- a/media/libstagefright/VideoRenderQualityTracker.cpp
++++ b/media/libstagefright/VideoRenderQualityTracker.cpp
+@@ -764,8 +764,16 @@ void VideoRenderQualityTracker::updateFrameDurations(FrameDurationUs &durationUs
+     if (newTimestampUs == -1) {
+         durationUs[0] = -1;
+     } else {
+-        durationUs[0] = durationUs.priorTimestampUs == -1 ? -1 :
++        // Durations are stored in 32 bits, and are later subtracted from each other and doubled. A
++        // bogus timestamp (e.g. a render time of 0 reported by the display driver) would overflow
++        // these computations and abort the app, so treat such durations as unknown.
++        static constexpr int64_t kMaxDurationUs = INT32_MAX / 2;
++        int64_t newDurationUs = durationUs.priorTimestampUs == -1 ? -1 :
+                 newTimestampUs - durationUs.priorTimestampUs;
++        if (newDurationUs < 0 || newDurationUs > kMaxDurationUs) {
++            newDurationUs = -1;
++        }
++        durationUs[0] = int32_t(newDurationUs);
+         durationUs.priorTimestampUs = newTimestampUs;
+     }
+ }
+diff --git a/media/libstagefright/tests/VideoRenderQualityTracker_test.cpp b/media/libstagefright/tests/VideoRenderQualityTracker_test.cpp
+index 16f8294..0586eef 100644
+--- a/media/libstagefright/tests/VideoRenderQualityTracker_test.cpp
++++ b/media/libstagefright/tests/VideoRenderQualityTracker_test.cpp
+@@ -634,6 +634,26 @@ TEST_F(VideoRenderQualityTrackerTest, whenFrameRateIsUnstable_doesntDetectFrameR
+     EXPECT_EQ(h.getMetrics().actualFrameRate, FRAME_RATE_UNDETERMINED);
+ }
+ 
++TEST_F(VideoRenderQualityTrackerTest, whenRenderTimeIsBogus_doesNotOverflow) {
++    // Render times are from the monotonic clock, so the overflow depends on the uptime
++    for (int64_t uptimeUs : {60LL * 1000000, 1200LL * 1000000, 2880LL * 1000000,
++                             86400LL * 1000000}) {
++        for (int64_t bogusUs : {int64_t(0), uptimeUs * 2}) {
++            Configuration c;
++            c.enabled = true;
++            VideoRenderQualityTracker v(c);
++            for (int i = 0; i < 40; ++i) {
++                int64_t contentTimeUs = i * 16667;
++                int64_t renderTimeUs = i == 20 ? bogusUs : uptimeUs + i * 16667;
++                v.onFrameReleased(contentTimeUs, (uptimeUs + i * 16667) * 1000);
++                v.onFrameRendered(contentTimeUs, renderTimeUs * 1000);
++            }
++            EXPECT_EQ(v.getMetrics().frameRenderedCount, 40);
++            EXPECT_NEAR(v.getMetrics().actualFrameRate, 60, 0.1);
++        }
++    }
++}
++
+ TEST_F(VideoRenderQualityTrackerTest, capturesFreezeRate) {
+     Configuration c;
+     c.enabled = true;
+-- 
+2.53.0
+

@@ -14,7 +14,7 @@ No `neverallow` is disabled and none of the added domains is permissive.
 On one sheldonp:
 
 - 5 boots with the previous development build and an enforcing boot image, then this build. Every vendor service starts in its own domain.
-- Netflix for 1 h 55 min, Disney+ for 78 minutes, SmartTube for 1 hour, shorter tests of Prime Video.
+- Netflix for 1 h 55 min, Disney+ for 78 minutes, SmartTube for 1 hour, Prime Video for 1 hour (2026-12-27 build).
 - Wi-Fi off and on, TV standby (42 minutes) and wake-up, installing an app, the Amazon remote.
 
 Part of this was done on the previous development build, whose policy differs only by one property label.
@@ -22,6 +22,7 @@ Part of this was done on the previous development build, whose policy differs on
 ## Denials that remain
 
 - **`surfaceflinger` opening `/dev/trustzone` during protected playback**, through a MediaTek library. Android forbids this to system processes and the policy does not work around it. The access is denied and protected video plays anyway.
+- **`keymaster` and `pr_device_cert_id` connecting to `kisd`**, an Amazon service, in the first minutes after boot. Some key creations fail and others wait: see [KNOWN_ISSUES.md](../KNOWN_ISSUES.md). Not fixed yet.
 - `audioserver` and the audio HAL reading a few unlabelled properties at boot. No effect found.
 - Apps reading files that Android normally hides from them.
 

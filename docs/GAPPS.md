@@ -2,7 +2,7 @@
 
 The ROM does not include Google apps, and we do not host them: they are Google's proprietary files. Get them from the MindTheGapps project.
 
-**Tested once, on one sheldonp**, with the 2026-12-27 build:
+**Tested on one sheldonp only**, with the 2026-12-27 build and the development build before it:
 
 | | |
 |---|---|
@@ -13,7 +13,7 @@ The ROM does not include Google apps, and we do not host them: they are Google's
 
 - Google sign-in and the Play Store work. Disney+ and Prime Video installed from the store.
 - **The Play Store reports the device as not certified.** Netflix is listed as not compatible. The Netflix TV app installed by hand opens and plays.
-- **Memory is tight.** On the home screen the system needed about 100 MB more than without Google apps, and probably more in normal use. Only one streaming app at a time stays in memory. A 1080p60 test video still played at 59.9 fps.
+- **Memory is tight.** On the home screen the system needed about 100 MB more than without Google apps, and probably more in normal use. Only one streaming app at a time stays in memory. A 1080p60 test video still played at 59.9 fps, and Prime Video played for 1 hour.
 - **Google's setup wizard froze on a black screen** after the Google terms, and showed a green square instead of a video. The cause is not known. Remove it as shown below: LineageOS then uses its own setup.
 
 ## Installing
@@ -39,7 +39,7 @@ Do this **before the first start** of the ROM. These steps are a cleaned-up vers
 
 ## Updating the ROM
 
-The installer saves the Google apps and puts them back. It saves them in `/tmp`, which is in memory: they take about 394 MB on a device with less than 1 GB. We moved that folder to the internal storage first, and that worked. **Without this step the update has not been tested:**
+The installer saves the Google apps and puts them back. It saves them in `/tmp`, which is in memory: they take about 394 MB on a device with less than 1 GB. We moved that folder to the internal storage first. With this step we updated between two builds and kept the Google apps, the other apps and the settings. **Without it the update has not been tested:**
 
 ```bash
 adb shell 'mkdir -p /data/bk-gapps /tmp/backupdir && mount --bind /data/bk-gapps /tmp/backupdir'

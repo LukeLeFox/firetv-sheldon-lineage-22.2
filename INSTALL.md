@@ -25,7 +25,7 @@ It writes `system`, `vendor` and `boot`. It does not write the bootloader, Trust
    sha256sum -c --ignore-missing SHA256SUMS
    ```
 
-2. Boot into TWRP. Wipe data and cache. **This erases your apps and settings.** It is needed from any other system **and from the older pre-releases too**, because the signing keys have changed. Later builds with the same keys should not need it.
+2. Boot into TWRP. Wipe data and cache. **This erases your apps and settings.** It is needed from any other system **and from the older pre-releases too**, because the signing keys have changed. Later builds with the same keys should not need it: we updated once between two builds without a wipe.
 3. Copy the zip and install it:
 
    ```bash

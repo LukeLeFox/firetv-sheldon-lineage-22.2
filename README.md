@@ -27,10 +27,10 @@ Tested on sheldonp, over several development builds. Not every item was repeated
 | Boot, setup, Wi-Fi, audio | |
 | Amazon remote over Bluetooth | Pairing, and reconnection after a reboot |
 | Hardware video decoding | H.264 and VP9 at 1080p |
-| SmartTube, Netflix, Disney+, Prime Video | With root ADB off. Longest runs: Netflix 1 h 55 min, Disney+ 78 minutes, SmartTube 1 hour; Prime Video only in shorter tests |
+| SmartTube, Netflix, Disney+, Prime Video | With root ADB off. Longest runs: Netflix 1 h 55 min, Disney+ 78 minutes, SmartTube 1 hour, Prime Video 1 hour |
 | SELinux enforcing | Since the 2026-12-24 build, with little use so far: see [docs/SELINUX.md](docs/SELINUX.md) |
 | TV standby and wake-up | Follows the TV through HDMI-CEC. Longest standby checked: 18 hours |
-| Google apps | Optional, not included, tested once: see [docs/GAPPS.md](docs/GAPPS.md) |
+| Google apps | Optional, not included, tested on one device: see [docs/GAPPS.md](docs/GAPPS.md) |
 
 ### Reported on the Lite (sheldon)
 
