@@ -4,7 +4,7 @@ Defects inside the MediaTek and Amazon binaries, and how we work around them, ar
 
 ## Problems
 
-- **"Update recovery" in the 2026-12-23 and 2026-12-24 builds would overwrite TWRP.** The option is in the first setup and in the Updater app. It writes a recovery image without the amonet microloader. Found by reading the script, not by running it. **Leave it off.** Removed in the 2026-12-27 build.
+- **"Update recovery" in the 2026-12-23 and 2026-12-24 builds would overwrite TWRP.** The option is in the first setup and in the Updater app. It writes a recovery image without the amonet microloader. Found by reading the script, not by running it. **Leave it off.** If you already turned it on, turn it off, do not reboot, and open an issue. Removed in the 2026-12-27 build.
 - **The launcher could crash when returning to the home screen.** The PowerVR driver kept using a window that had been destroyed. Seen 3 times in 162 returns without the workaround, and 0 in 95 with it. That could still be chance; the main support is how the driver code behaves. The workaround is in the 2026-12-27 build.
 - **Wi-Fi driver panic, fix not proven.** When the access point rejected the first connection attempt, the kernel could panic about 40 seconds after boot. Seen twice. `patches/kernel/3-device/0008` makes the attempt fail instead. No panic since, but the situation has not come up again either.
 - **`wpa_supplicant` aborts when Wi-Fi is turned off or the device shuts down.** It is a prebuilt Amazon binary. It restarts, and no visible effect was found. **Worked around since the 2026-12-27 build:** see [docs/VENDOR_BINARIES.md](docs/VENDOR_BINARIES.md).
