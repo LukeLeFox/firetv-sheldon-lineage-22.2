@@ -1,0 +1,28 @@
+From 0e12e445a74a9a08630a32fbedcdcd7e95840e41 Mon Sep 17 00:00:00 2001
+From: Sheldon <sheldon@localhost>
+Date: Sun, 27 Dec 2026 18:30:17 +0100
+Subject: [PATCH 29/30] mt8695-common: sepolicy: do not let pr_device_cert_id
+ reach kisd
+
+Nothing in the build uses the property that it sets.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ sepolicy/vendor/pr_device_cert_id.te | 3 ---
+ 1 file changed, 3 deletions(-)
+
+diff --git a/sepolicy/vendor/pr_device_cert_id.te b/sepolicy/vendor/pr_device_cert_id.te
+index d8ed5ff..153851b 100644
+--- a/sepolicy/vendor/pr_device_cert_id.te
++++ b/sepolicy/vendor/pr_device_cert_id.te
+@@ -10,7 +10,4 @@ allow pr_device_cert_id tee_device:chr_file rw_file_perms;
+ allow pr_device_cert_id playready_vendor_data_file:dir rw_dir_perms;
+ allow pr_device_cert_id playready_vendor_data_file:file create_file_perms;
+ 
+-# Keys are requested from kisd
+-allow pr_device_cert_id kisd:unix_stream_socket connectto;
+-
+ set_prop(pr_device_cert_id, vendor_playready_prop)
+-- 
+2.53.0
+

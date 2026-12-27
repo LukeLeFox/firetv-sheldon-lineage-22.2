@@ -22,7 +22,7 @@ Part of this was done on the previous development build, whose policy differs on
 ## Denials that remain
 
 - **`surfaceflinger` opening `/dev/trustzone` during protected playback**, through a MediaTek library. Android forbids this to system processes and the policy does not work around it. The access is denied and protected video plays anyway.
-- **`keymaster` and `pr_device_cert_id` connecting to `kisd`**, an Amazon service, in the first minutes after boot. Some key creations fail and others wait: see [KNOWN_ISSUES.md](../KNOWN_ISSUES.md). Not fixed yet.
+- **`pr_device_cert_id` connecting to `kisd`**, an Amazon service, at boot. It only fills a property that nothing in the build uses, so it stays denied. `keymaster` is allowed since the second 2026-12-27 build: see [KNOWN_ISSUES.md](../KNOWN_ISSUES.md).
 - `audioserver` and the audio HAL reading a few unlabelled properties at boot. No effect found.
 - Apps reading files that Android normally hides from them.
 

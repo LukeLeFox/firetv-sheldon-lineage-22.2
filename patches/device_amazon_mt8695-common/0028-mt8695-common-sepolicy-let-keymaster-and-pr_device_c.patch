@@ -1,0 +1,44 @@
+From 2936b0bc23912cd2b03b07eabd0bb464c5c7c89a Mon Sep 17 00:00:00 2001
+From: Sheldon <sheldon@localhost>
+Date: Sun, 27 Dec 2026 17:18:09 +0100
+Subject: [PATCH] mt8695-common: sepolicy: let keymaster and pr_device_cert_id
+ reach kisd
+
+keystore.mt8695.so asks kisd for the attestation key. It retries a denied
+connection for 20 seconds per request, on the only keymaster thread, so
+other key operations wait in the queue. Seen with Google Play services.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ sepolicy/vendor/hal_keymaster_default.te | 6 ++++++
+ sepolicy/vendor/pr_device_cert_id.te     | 3 +++
+ 2 files changed, 9 insertions(+)
+ create mode 100644 sepolicy/vendor/hal_keymaster_default.te
+
+diff --git a/sepolicy/vendor/hal_keymaster_default.te b/sepolicy/vendor/hal_keymaster_default.te
+new file mode 100644
+index 0000000..a7eddf4
+--- /dev/null
++++ b/sepolicy/vendor/hal_keymaster_default.te
+@@ -0,0 +1,6 @@
++# SPDX-FileCopyrightText: 2026 Project Sheldon
++# SPDX-License-Identifier: Apache-2.0
++
++# The attestation key is requested from kisd. If the connection is denied, every attestation
++# request blocks the only keymaster thread for 20 seconds, and then fails.
++allow hal_keymaster_default kisd:unix_stream_socket connectto;
+diff --git a/sepolicy/vendor/pr_device_cert_id.te b/sepolicy/vendor/pr_device_cert_id.te
+index 153851b..d8ed5ff 100644
+--- a/sepolicy/vendor/pr_device_cert_id.te
++++ b/sepolicy/vendor/pr_device_cert_id.te
+@@ -10,4 +10,7 @@ allow pr_device_cert_id tee_device:chr_file rw_file_perms;
+ allow pr_device_cert_id playready_vendor_data_file:dir rw_dir_perms;
+ allow pr_device_cert_id playready_vendor_data_file:file create_file_perms;
+ 
++# Keys are requested from kisd
++allow pr_device_cert_id kisd:unix_stream_socket connectto;
++
+ set_prop(pr_device_cert_id, vendor_playready_prop)
+-- 
+2.53.0
+

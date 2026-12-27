@@ -1,0 +1,128 @@
+From af6469b941bda852229de406e39289f7333ca5b9 Mon Sep 17 00:00:00 2001
+From: Sheldon <sheldon@localhost>
+Date: Sun, 27 Dec 2026 18:30:17 +0100
+Subject: [PATCH] mt8695-common: make the factory key partitions read-only
+
+kisd accepts write commands from every client that can connect to it, and
+does not start if it cannot open the partitions read-write. Set the
+read-only flag in the kernel instead: opening still works, writing fails.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ mt8695.mk                      |  1 +
+ rootdir/Android.bp             |  6 ++++++
+ rootdir/bin/kb-readonly.sh     | 10 ++++++++++
+ rootdir/etc/init.mt8695.rc     | 14 ++++++++++++++
+ sepolicy/vendor/file_contexts  |  1 +
+ sepolicy/vendor/kb_readonly.te | 15 +++++++++++++++
+ 6 files changed, 47 insertions(+)
+ create mode 100755 rootdir/bin/kb-readonly.sh
+ create mode 100644 sepolicy/vendor/kb_readonly.te
+
+diff --git a/mt8695.mk b/mt8695.mk
+index c717440..647ac0c 100644
+--- a/mt8695.mk
++++ b/mt8695.mk
+@@ -176,6 +176,7 @@ PRODUCT_COPY_FILES += \
+ PRODUCT_PACKAGES += \
+     init.mt8695.rc \
+     btmac-once.sh \
++    kb-readonly.sh \
+     init.mt8695.usb.rc \
+     init.connectivity.rc \
+     init.project.rc \
+diff --git a/rootdir/Android.bp b/rootdir/Android.bp
+index 8cbc14b..2a2aa63 100644
+--- a/rootdir/Android.bp
++++ b/rootdir/Android.bp
+@@ -57,3 +57,9 @@ sh_binary {
+     src: "bin/btmac-once.sh",
+     vendor: true,
+ }
++
++sh_binary {
++    name: "kb-readonly.sh",
++    src: "bin/kb-readonly.sh",
++    vendor: true,
++}
+diff --git a/rootdir/bin/kb-readonly.sh b/rootdir/bin/kb-readonly.sh
+new file mode 100755
+index 0000000..1323c49
+--- /dev/null
++++ b/rootdir/bin/kb-readonly.sh
+@@ -0,0 +1,10 @@
++#!/vendor/bin/sh
++# Project Sheldon: make the partitions with the factory keys read-only in the kernel, until the
++# next boot. kisd accepts write commands from its clients, and needs to open them read-write even
++# though it only reads them in normal use. Writes now fail with EPERM.
++# It runs before kisd, and again when the boot is complete, to leave the result in the log.
++b=/dev/block/platform/soc/11230000.mmc/by-name
++for p in kb dkb; do
++    e=$(/vendor/bin/blockdev --setro $b/$p 2>&1)
++    /vendor/bin/log -t kb-readonly "$p read-only: $(/vendor/bin/blockdev --getro $b/$p 2>&1) $e"
++done
+diff --git a/rootdir/etc/init.mt8695.rc b/rootdir/etc/init.mt8695.rc
+index 5acccf5..26ebf69 100644
+--- a/rootdir/etc/init.mt8695.rc
++++ b/rootdir/etc/init.mt8695.rc
+@@ -43,6 +43,9 @@ on late-fs
+     mount_all /vendor/etc/fstab.mt8695 --late
+ 
+ on post-fs
++    # Protect the factory keys before kisd starts (post-fs-data)
++    exec_start kb_readonly
++
+     # Change permissions for mediaserver
+     chown root media /proc/clkmgr/mipi_test
+ 
+@@ -531,3 +534,14 @@ service vendor.media.omx /vendor/bin/hw/android.hardware.media.omx@1.0-service
+     group camera drmrpc mediadrm media_rw sdcard_rw media system audio inet net_bt net_bt_admin net_bw_acct sdcard_r
+     ioprio rt 4
+     task_profiles ProcessCapacityHigh
++
++# Makes the partitions with the factory keys read-only
++service kb_readonly /vendor/bin/kb-readonly.sh
++    user root
++    group root drmrpc
++    capabilities SYS_ADMIN
++    oneshot
++    disabled
++
++on property:sys.boot_completed=1
++    start kb_readonly
+diff --git a/sepolicy/vendor/file_contexts b/sepolicy/vendor/file_contexts
+index 1764722..b26325b 100644
+--- a/sepolicy/vendor/file_contexts
++++ b/sepolicy/vendor/file_contexts
+@@ -77,6 +77,7 @@
+ /(vendor|system/vendor)/bin/securetime             u:object_r:securetime_exec:s0
+ /(vendor|system/vendor)/bin/btmac                  u:object_r:btmac_exec:s0
+ /(vendor|system/vendor)/bin/btmac-once\.sh         u:object_r:btmac_exec:s0
++/(vendor|system/vendor)/bin/kb-readonly\.sh         u:object_r:kb_readonly_exec:s0
+ /(vendor|system/vendor)/bin/nvram_daemon           u:object_r:nvram_daemon_exec:s0
+ /(vendor|system/vendor)/bin/amzn_drmprov_check     u:object_r:amzn_drmprov_exec:s0
+ /(vendor|system/vendor)/bin/amzn_drmprov_tool      u:object_r:amzn_drmprov_exec:s0
+diff --git a/sepolicy/vendor/kb_readonly.te b/sepolicy/vendor/kb_readonly.te
+new file mode 100644
+index 0000000..3f7b0f8
+--- /dev/null
++++ b/sepolicy/vendor/kb_readonly.te
+@@ -0,0 +1,15 @@
++# SPDX-FileCopyrightText: 2026 Project Sheldon
++# SPDX-License-Identifier: Apache-2.0
++
++type kb_readonly, domain;
++type kb_readonly_exec, exec_type, vendor_file_type, file_type;
++init_daemon_domain(kb_readonly)
++
++allow kb_readonly vendor_shell_exec:file rx_file_perms;
++allow kb_readonly vendor_toolbox_exec:file rx_file_perms;
++
++# Set the read-only flag of the key partitions. No permission to write to them.
++allow kb_readonly block_device:dir search;
++allow kb_readonly { dkb_block_device kb_block_device }:blk_file r_file_perms;
++allowxperm kb_readonly { dkb_block_device kb_block_device }:blk_file ioctl { BLKROGET BLKROSET };
++allow kb_readonly self:global_capability_class_set sys_admin;
+-- 
+2.53.0
+

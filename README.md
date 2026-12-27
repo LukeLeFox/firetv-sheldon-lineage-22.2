@@ -1,9 +1,9 @@
 # LineageOS 22.2 for Fire TV Stick 3rd Gen / Lite (sheldonp / sheldon)
 
-Sources for an unofficial, work-in-progress port of LineageOS 22.2 (Android 15) to the Amazon Fire TV Stick 3rd Gen and Lite (MediaTek MT8695).
+Sources for an unofficial port of LineageOS 22.2 (Android 15) to the Amazon Fire TV Stick 3rd Gen and Lite (MediaTek MT8695).
 
 > [!WARNING]
-> **Only a debug pre-release is available.** It is meant for testers who can recover from a device that does not boot, not for daily use.
+> **The current release is 2026-12-27, second build** (`20261227_174116` in the file name). It works well on our Fire TV Stick 3rd Gen, the only device we have. It is still a `userdebug` build: install it only if you can recover a device that does not boot.
 
 > [!CAUTION]
 > **Using the 2026-12-23 or 2026-12-24 build? Never turn on "update recovery"**, in the first setup or in the Updater app. It would write a recovery without the amonet microloader over TWRP. The option is gone since the 2026-12-27 build.
@@ -14,7 +14,7 @@ This repository holds patches, pinned manifests, build scripts and documentation
 
 - **Tested on one device only:** a Fire TV Stick 3rd Gen (**sheldonp**), at home, with one remote, one TV and one Wi-Fi network. **We have no Lite (sheldon) to test on.** A user has tested it on one: see [Reported on the Lite](#reported-on-the-lite-sheldon).
 - **Built with AI assistance.** Claude Code (Anthropic) did much of the porting, debugging and documentation; the builds are flashed and tested by hand. No other developer has reviewed the code yet. Reviews are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md).
-- **Development builds, not a daily driver:** `userdebug`, where root can be enabled through ADB. Since the 2026-12-27 build they are signed with private keys instead of the public AOSP test keys.
+- **`userdebug` builds:** root can be enabled through ADB. Since the 2026-12-27 build they are signed with private keys instead of the public AOSP test keys.
 - Unlocking and flashing can **permanently brick** the device. You do it at your own risk. **Never erase the preloader.**
 - Not affiliated with or endorsed by LineageOS, Amazon, MediaTek or Anthropic.
 
