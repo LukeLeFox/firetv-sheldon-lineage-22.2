@@ -36,6 +36,8 @@ It writes `system`, `vendor` and `boot`. It does not write the bootloader, Trust
 4. **Before rebooting**, check that the output has no errors and that it ends with amonet's `Install boot patch... OK`. Without that patch the device stays on the Fire TV logo.
 5. Reboot. The first start takes longer than the others.
 
+**In the first setup, leave "update recovery" off, and never turn it on in the Updater app:** it would overwrite TWRP.
+
 USB debugging is off: turn it on in the developer options if you want to send logs. Google apps are not included and have not been tested.
 
 ## If it does not boot

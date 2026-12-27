@@ -4,6 +4,7 @@ Defects inside the MediaTek and Amazon binaries, and how we work around them, ar
 
 ## Problems
 
+- **"Update recovery" would overwrite TWRP. Leave it off.** The option is in the first setup and in the Updater app, in the 2026-12-23 and 2026-12-24 builds, and is off by default. It writes a recovery image without the amonet microloader. Found by reading the script, not by running it. If you already turned it on, turn it off, do not reboot, and open an issue. The next build removes the option.
 - **Wi-Fi driver panic, fix not proven.** When the access point rejected the first connection attempt, the kernel could panic about 40 seconds after boot. Seen twice. `patches/kernel/3-device/0008` makes the attempt fail instead. No panic since, but the situation has not come up again either.
 - **`wpa_supplicant` aborts when Wi-Fi is turned off or the device shuts down.** It is a prebuilt Amazon binary. It restarts, and no visible effect was found. **Worked around in the sources, not in the 2026-12-24 zip:** see [docs/VENDOR_BINARIES.md](docs/VENDOR_BINARIES.md).
 - **Netflix and Disney+ refuse to play while root ADB is on.** Plain USB debugging is fine.

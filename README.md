@@ -5,6 +5,9 @@ Sources for an unofficial, work-in-progress port of LineageOS 22.2 (Android 15) 
 > [!WARNING]
 > **Only a debug pre-release is available.** It is meant for testers who can recover from a device that does not boot, not for daily use.
 
+> [!CAUTION]
+> **Never turn on "update recovery"** in the 2026-12-23 or 2026-12-24 build, in the first setup or in the Updater app. It would write a recovery without the amonet microloader over TWRP. The next build removes the option.
+
 This repository holds patches, pinned manifests, build scripts and documentation. The installable zip and the full kernel source are on the [Releases](https://github.com/LukeLeFox/firetv-sheldon-lineage-22.2/releases) page. **The zip contains proprietary files that this project has no licence to redistribute:** see [PROPRIETARY.md](PROPRIETARY.md).
 
 ## Please read first
