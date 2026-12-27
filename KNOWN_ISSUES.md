@@ -32,7 +32,7 @@ Defects inside the MediaTek and Amazon binaries, and how we work around them, ar
 
 - Fire TV Stick Lite (sheldon), by us. A user has: see [docs/LITE_REPORTS.md](docs/LITE_REPORTS.md). Streaming apps are still untested there
 - Magisk or other root solutions, by us. On the Lite, a user found that Magisk 30.7 works and 31.1 causes a bootloop
-- HDMI-CEC, by us, apart from standby. Reported as working on the Lite
+- HDMI-CEC volume control, input switching and turning the TV on, by us. Standby and menu navigation with a Samsung TV remote work. On the Lite, HDMI-CEC is reported as working, without a list of functions
 - More than about 18 hours of uptime without a restart. Our longest run was 18 hours and 13 minutes, almost all in standby, on an earlier development build
 - The 2026-12-27 builds without Google apps
 - Bluetooth devices other than the Amazon remote, by us. One is reported as working on the Lite

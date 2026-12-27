@@ -30,6 +30,7 @@ Tested on sheldonp, over several development builds. Not every item was repeated
 | SmartTube, Netflix, Disney+, Prime Video | With root ADB off. Longest runs: Netflix 1 h 55 min, Disney+ 78 minutes, SmartTube 1 hour, Prime Video 1 hour |
 | SELinux enforcing | Since the 2026-12-24 build, with little use so far: see [docs/SELINUX.md](docs/SELINUX.md) |
 | TV standby and wake-up | Follows the TV through HDMI-CEC. Longest standby checked: 18 hours, with no restart or crash |
+| TV remote through HDMI-CEC | Menu navigation with the remote of a Samsung TV. Volume and input switching are not tested |
 | Google apps | Optional, not included. Sign-in and the Play Store work, and ROM updates keep them. Tested on one device: see [docs/GAPPS.md](docs/GAPPS.md) |
 
 ### Reported on the Lite (sheldon)
