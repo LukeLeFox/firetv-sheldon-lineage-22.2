@@ -4,8 +4,10 @@ Defects inside the MediaTek and Amazon binaries, and how we work around them, ar
 
 ## Problems
 
+- **"Update recovery" in the 2026-12-23 and 2026-12-24 builds would overwrite TWRP.** The option is in the first setup and in the Updater app. It writes a recovery image without the amonet microloader. Found by reading the script, not by running it. **Leave it off.** Removed in the 2026-12-27 build.
+- **The launcher could crash when returning to the home screen.** The PowerVR driver kept using a window that had been destroyed. Seen 3 times in 162 returns without the workaround, and 0 in 95 with it. That could still be chance; the main support is how the driver code behaves. The workaround is in the 2026-12-27 build.
 - **Wi-Fi driver panic, fix not proven.** When the access point rejected the first connection attempt, the kernel could panic about 40 seconds after boot. Seen twice. `patches/kernel/3-device/0008` makes the attempt fail instead. No panic since, but the situation has not come up again either.
-- **`wpa_supplicant` aborts when Wi-Fi is turned off or the device shuts down.** It is a prebuilt Amazon binary. It restarts, and no visible effect was found. **Worked around in the sources, not in the 2026-12-24 zip:** see [docs/VENDOR_BINARIES.md](docs/VENDOR_BINARIES.md).
+- **`wpa_supplicant` aborts when Wi-Fi is turned off or the device shuts down.** It is a prebuilt Amazon binary. It restarts, and no visible effect was found. **Worked around since the 2026-12-27 build:** see [docs/VENDOR_BINARIES.md](docs/VENDOR_BINARIES.md).
 - **Netflix and Disney+ refuse to play while root ADB is on.** Plain USB debugging is fine.
 - **Netflix showed a "device not compatible" notice once, when it was opened.** A full film played normally afterwards. The cause is not known.
 - **The device does not go to standby by itself.** It sleeps when the TV sends the standby command over HDMI-CEC. Once, after a restart in the evening, it stayed awake all night.
@@ -17,7 +19,7 @@ Defects inside the MediaTek and Amazon binaries, and how we work around them, ar
 ## Security trade-offs
 
 - SELinux is enforcing since the 2026-12-24 build, but this is a `userdebug` build, where root can turn it off. See [docs/SELINUX.md](docs/SELINUX.md).
-- `userdebug`, signed with the public test keys. **Anyone can sign an update that such a build accepts.** Root can be enabled through ADB. USB debugging is off by default.
+- `userdebug`: root can be enabled through ADB. Builds before 2026-12-27 are signed with the public test keys: **anyone can sign an update that they accept.** Verified boot stays off, as the unlock requires. USB debugging is off by default.
 - The hardened allocator (Scudo) is replaced by jemalloc, because some old vendor libraries crash with it.
 - The 4.4 kernel reports itself as 4.19.236 to eBPF, because Android 15 refuses to start networking on older versions.
 - The `refcount_t` backport only makes newer code compile. It does not have the overflow protection of the real one.
@@ -28,8 +30,8 @@ Defects inside the MediaTek and Amazon binaries, and how we work around them, ar
 - Fire TV Stick Lite (sheldon), by us. A user has: see [docs/LITE_REPORTS.md](docs/LITE_REPORTS.md). Streaming apps are still untested there
 - Magisk or other root solutions, by us. On the Lite, a user found that Magisk 30.7 works and 31.1 causes a bootloop
 - HDMI-CEC, by us, apart from standby. Reported as working on the Lite
-- Long Prime Video sessions, a night in standby, and days of uptime
+- Long Prime Video sessions, and days of uptime
 - Bluetooth devices other than the Amazon remote, by us. One is reported as working on the Lite
-- Google apps, and Google or Play certification, which this build does not have
+- Google apps beyond one short test: see [docs/GAPPS.md](docs/GAPPS.md). The device is not Play certified
 - Devices prepared in another way
 - A build from scratch with these instructions

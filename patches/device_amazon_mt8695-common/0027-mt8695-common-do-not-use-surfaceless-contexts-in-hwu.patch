@@ -1,0 +1,27 @@
+From b7fd825f10a7ee7bfc09a937973cd0c4a5ea203d Mon Sep 17 00:00:00 2001
+From: Sheldon <sheldon@localhost>
+Date: Sun, 27 Dec 2026 11:55:52 +0100
+Subject: [PATCH] mt8695-common: do not use surfaceless contexts in hwui
+
+The PowerVR driver keeps using the destroyed window surface.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ vendor.prop | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/vendor.prop b/vendor.prop
+index 0a9e09e..f9d00fc 100644
+--- a/vendor.prop
++++ b/vendor.prop
+@@ -60,6 +60,7 @@ dalvik.vm.dex2oat-minidebuginfo=false
+ dalvik.vm.madvise-random=true
+ dalvik.vm.minidebuginfo=false
+ debug.renderengine.backend=threaded
++debug.hwui.avoid_surfaceless_context=true
+ debug.sf.disable_client_composition_cache=1
+ debug.sf.early.app.duration=20000000
+ debug.sf.earlyGl.app.duration=20000000
+-- 
+2.53.0
+

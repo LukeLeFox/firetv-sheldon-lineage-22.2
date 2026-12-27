@@ -4,18 +4,18 @@ The Wi-Fi, video, graphics and audio drivers of this device include closed files
 
 Rewriting these drivers from scratch is not planned here. Anyone who wants to try is welcome to do it, test it and propose it: see [CONTRIBUTING.md](../CONTRIBUTING.md).
 
-The items marked "in the sources" are in the patches of this repository, but **not in the 2026-12-24 zip**.
+All the workarounds below are in the zip since the **2026-12-27** build.
 
 ## Worked around
 
-### `wpa_supplicant` (Amazon): crash when Wi-Fi is turned off — in the sources
+### `wpa_supplicant` (Amazon): crash when Wi-Fi is turned off
 
 - **Defect:** when it exits, `fos_hidl_deinit` deletes its `FastConnect` HIDL object while hwbinder still holds two references to it. `libutils` treats this as fatal since Android 14.
 - **Workaround:** `libutils_refbase_shim`, loaded only by this program, skips the check for such an object and then ends the process without running the static destructors. Without this second part, it crashed in `libhidlbase`, because two versions of that library are loaded.
 - **Side effects:** the exit status is always 0. The object is still deleted too early, but the program has already finished its work.
 - **Real fix:** a `wpa_supplicant` built from source that works with the MediaTek driver.
 
-### Wi-Fi HAL (MediaTek): crash report when Wi-Fi is turned off — in the sources
+### Wi-Fi HAL (MediaTek): crash report when Wi-Fi is turned off
 
 - **Defect:** it opens a directory with `opendir()` and closes only its file descriptor, never calling `closedir()`. The `fdsan` check of Android reports it with a crash dump. The process does not stop.
 - **Workaround:** `libc_closedir_shim`, loaded only by this program, closes such a descriptor in the way `fdsan` expects.
@@ -24,7 +24,14 @@ The items marked "in the sources" are in the patches of this repository, but **n
 
 **Test of both, on one sheldonp:** Wi-Fi turned off and on three times with the final version, and one complete shutdown. No crash and no crash report; Wi-Fi reconnected every time, in about 4 seconds. Before, `wpa_supplicant` crashed every time.
 
-### Log noise — in the sources
+### PowerVR graphics driver: launcher crash when returning to the home screen
+
+- **Defect:** when a program makes a context current without a surface, the driver keeps its pointer to the previous window. If that window is then destroyed, the next `glFinish` uses its freed mutex and Android ends the process.
+- **Workaround:** the Android renderer keeps a 1x1 off-screen surface current instead of none. A property turns this on for this device only.
+- **Test:** 3 crashes in 162 returns to the home screen without it, 0 in 95 with it. Not conclusive on its own.
+- **Real fix:** a corrected driver from Imagination or MediaTek.
+
+### Log noise
 
 During a protected film, about 85% of the log lines came from the graphics memory library (`MTK_GRALLOC`, 62%), the audio mixer (15%) and the video composer (8%), and pushed out the useful ones. They are diagnostic messages, not errors.
 

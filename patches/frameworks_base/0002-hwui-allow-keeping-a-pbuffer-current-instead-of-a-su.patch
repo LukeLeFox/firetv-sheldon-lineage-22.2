@@ -1,0 +1,76 @@
+From 952448028bbc395409e1046a8ea4a1fa417df0dc Mon Sep 17 00:00:00 2001
+From: Sheldon <sheldon@localhost>
+Date: Sun, 27 Dec 2026 11:55:52 +0100
+Subject: [PATCH] hwui: allow keeping a pbuffer current instead of a
+ surfaceless context
+
+The PowerVR Rogue 1.10 GLES driver accepts eglMakeCurrent(EGL_NO_SURFACE)
+but keeps its pointer to the previous window surface. The glFinish() that
+CacheManager issues right after CanvasContext::destroy() then locks a mutex
+of the destroyed surface and the app aborts.
+
+With debug.hwui.avoid_surfaceless_context=true, bind a 1x1 pbuffer instead,
+as already done for drivers without EGL_KHR_surfaceless_context. Fall back
+to the surfaceless context if the pbuffer cannot be created.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Change-Id: I0d9b0f5018f96a453b8a34227cf34ef91b0bec5e
+---
+ libs/hwui/Properties.h                |  7 +++++++
+ libs/hwui/renderthread/EglManager.cpp | 13 ++++++++++++-
+ 2 files changed, 19 insertions(+), 1 deletion(-)
+
+diff --git a/libs/hwui/Properties.h b/libs/hwui/Properties.h
+index db930f390..ac0e16a06 100644
+--- a/libs/hwui/Properties.h
++++ b/libs/hwui/Properties.h
+@@ -227,6 +227,13 @@ enum DebugLevel {
+ 
+ #define PROPERTY_MEMORY_POLICY "debug.hwui.app_memory_policy"
+ 
++/**
++ * Keep a 1x1 pbuffer current instead of using EGL_KHR_surfaceless_context when no
++ * window surface is bound. For drivers that keep using the previous window surface
++ * after eglMakeCurrent(EGL_NO_SURFACE). Default is "false".
++ */
++#define PROPERTY_AVOID_SURFACELESS_CONTEXT "debug.hwui.avoid_surfaceless_context"
++
+ #define PROPERTY_8BIT_HDR_HEADROOM "debug.hwui.8bit_hdr_headroom"
+ 
+ /**
+diff --git a/libs/hwui/renderthread/EglManager.cpp b/libs/hwui/renderthread/EglManager.cpp
+index 60104452f..8083b8f9a 100644
+--- a/libs/hwui/renderthread/EglManager.cpp
++++ b/libs/hwui/renderthread/EglManager.cpp
+@@ -18,6 +18,7 @@
+ 
+ #include <EGL/eglext.h>
+ #include <GLES/gl.h>
++#include <android-base/properties.h>
+ #include <cutils/properties.h>
+ #include <graphicsenv/GpuStatsInfo.h>
+ #include <log/log.h>
+@@ -383,9 +384,19 @@ void EglManager::createPBufferSurface() {
+     LOG_ALWAYS_FATAL_IF(mEglDisplay == EGL_NO_DISPLAY,
+                         "usePBufferSurface() called on uninitialized GlobalContext!");
+ 
+-    if (mPBufferSurface == EGL_NO_SURFACE && !EglExtensions.surfacelessContext) {
++    const bool avoidSurfaceless =
++            EglExtensions.surfacelessContext &&
++            base::GetBoolProperty(PROPERTY_AVOID_SURFACELESS_CONTEXT, false);
++    if (mPBufferSurface == EGL_NO_SURFACE &&
++        (!EglExtensions.surfacelessContext || avoidSurfaceless)) {
+         EGLint attribs[] = {EGL_WIDTH, 1, EGL_HEIGHT, 1, EGL_NONE};
+         mPBufferSurface = eglCreatePbufferSurface(mEglDisplay, mEglConfig, attribs);
++        if (mPBufferSurface == EGL_NO_SURFACE && avoidSurfaceless) {
++            // Not fatal: the driver still supports running without a surface.
++            ALOGW("Failed to create a pixel buffer, using a surfaceless context, error=%s",
++                  eglErrorString());
++            return;
++        }
+         LOG_ALWAYS_FATAL_IF(mPBufferSurface == EGL_NO_SURFACE,
+                             "Failed to create a pixel buffer display=%p, "
+                             "mEglConfig=%p, error=%s",
+-- 
+2.53.0
+

@@ -15,7 +15,7 @@ Do not unlock a device just to try this build.
 
 ## What the package writes
 
-It writes `system`, `vendor` and `boot`. It does not write the bootloader, TrustZone, the recovery or your data. The zip contains a `recovery.img` that the installer does not use: **do not flash it by hand**, you would lose TWRP.
+It writes `system`, `vendor` and `boot`. It does not write the bootloader, TrustZone, the recovery or your data. **Older zips** (2026-12-23 and 2026-12-24) contain a `recovery.img`: do not flash it by hand, and never turn on "update recovery" in those builds. You would lose TWRP.
 
 ## Steps
 
@@ -25,19 +25,19 @@ It writes `system`, `vendor` and `boot`. It does not write the bootloader, Trust
    sha256sum -c --ignore-missing SHA256SUMS
    ```
 
-2. Boot into TWRP. From any other system, wipe data and cache. **This erases your apps and settings.** From the 2026-12-23 pre-release no wipe is needed: on the test device, updates between these builds kept apps and settings.
+2. Boot into TWRP. Wipe data and cache. **This erases your apps and settings.** It is needed from any other system **and from the older pre-releases too**, because the signing keys have changed. Later builds with the same keys should not need it.
 3. Copy the zip and install it:
 
    ```bash
-   adb push lineage-22.2-20261224-UNOFFICIAL-sheldon.zip /data/rom.zip
+   adb push lineage-22.2-20261227-UNOFFICIAL-sheldon.zip /data/rom.zip
    adb shell twrp install /data/rom.zip
    ```
 
 4. **Before rebooting**, check that the output has no errors and that it ends with amonet's `Install boot patch... OK`. Without that patch the device stays on the Fire TV logo.
-5. Reboot. The first start takes longer than the others.
+5. For Google apps, follow [docs/GAPPS.md](docs/GAPPS.md) now. Otherwise reboot. The first start takes longer than the others.
 
-USB debugging is off: turn it on in the developer options if you want to send logs. Google apps are not included and have not been tested.
+USB debugging is off: turn it on in the developer options if you want to send logs. Google apps are not included.
 
 ## If it does not boot
 
-Use kamakiri's `boot-recovery.sh` to return to TWRP, then restore your backup or install the previous system. The 2026-12-23 pre-release has SELinux permissive, so it can help to tell whether SELinux is the cause; going back to it without a wipe has not been tested. **Never erase the preloader.**
+Use kamakiri's `boot-recovery.sh` to return to TWRP, then restore your backup or install the previous system. The 2026-12-23 pre-release has SELinux permissive, so it can help to tell whether SELinux is the cause; going back to it needs a data wipe. **Never erase the preloader.**

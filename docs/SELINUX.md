@@ -27,7 +27,7 @@ Part of this was done on the previous development build, whose policy differs on
 
 ## Limits
 
-- `userdebug` build with public test keys: root can switch SELinux off, and enforcing alone does not make the build secure.
+- `userdebug` build (with public test keys before 2026-12-27): root can switch SELinux off, and enforcing alone does not make the build secure.
 - Little use so far, and only [one user report](https://github.com/LukeLeFox/firetv-sheldon-lineage-22.2/issues/2) from a Lite, not verified by us. A feature nobody has tried may be blocked.
 
 If something stopped working with this build, look for `avc:  denied` lines with `permissive=0` in `adb logcat -b all`, and include them in the report. Remove MAC addresses, serial numbers, network names and accounts first.

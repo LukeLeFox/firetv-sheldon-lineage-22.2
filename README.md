@@ -5,13 +5,16 @@ Sources for an unofficial, work-in-progress port of LineageOS 22.2 (Android 15) 
 > [!WARNING]
 > **Only a debug pre-release is available.** It is meant for testers who can recover from a device that does not boot, not for daily use.
 
+> [!CAUTION]
+> **Using the 2026-12-23 or 2026-12-24 build? Never turn on "update recovery"**, in the first setup or in the Updater app. It would write a recovery without the amonet microloader over TWRP. The option is gone since the 2026-12-27 build.
+
 This repository holds patches, pinned manifests, build scripts and documentation. The installable zip and the full kernel source are on the [Releases](https://github.com/LukeLeFox/firetv-sheldon-lineage-22.2/releases) page. **The zip contains proprietary files that this project has no licence to redistribute:** see [PROPRIETARY.md](PROPRIETARY.md).
 
 ## Please read first
 
 - **Tested on one device only:** a Fire TV Stick 3rd Gen (**sheldonp**), at home, with one remote, one TV and one Wi-Fi network. **We have no Lite (sheldon) to test on.** A user has tested it on one: see [Reported on the Lite](#reported-on-the-lite-sheldon).
 - **Built with AI assistance.** Claude Code (Anthropic) did much of the porting, debugging and documentation; the builds are flashed and tested by hand. No other developer has reviewed the code yet. Reviews are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md).
-- **Development builds, not a daily driver:** `userdebug` and signed with the public AOSP test keys. Do not rely on them for security.
+- **Development builds, not a daily driver:** `userdebug`, where root can be enabled through ADB. Since the 2026-12-27 build they are signed with private keys instead of the public AOSP test keys.
 - Unlocking and flashing can **permanently brick** the device. You do it at your own risk. **Never erase the preloader.**
 - Not affiliated with or endorsed by LineageOS, Amazon, MediaTek or Anthropic.
 
@@ -26,7 +29,8 @@ Tested on sheldonp, over several development builds. Not every item was repeated
 | Hardware video decoding | H.264 and VP9 at 1080p |
 | SmartTube, Netflix, Disney+, Prime Video | With root ADB off. Longest runs: Netflix 1 h 55 min, Disney+ 78 minutes, SmartTube 1 hour; Prime Video only in shorter tests |
 | SELinux enforcing | Since the 2026-12-24 build, with little use so far: see [docs/SELINUX.md](docs/SELINUX.md) |
-| TV standby and wake-up | Follows the TV through HDMI-CEC. Longest standby checked: 42 minutes |
+| TV standby and wake-up | Follows the TV through HDMI-CEC. Longest standby checked: 18 hours |
+| Google apps | Optional, not included, tested once: see [docs/GAPPS.md](docs/GAPPS.md) |
 
 ### Reported on the Lite (sheldon)
 
@@ -49,6 +53,7 @@ What does not work, or is unknown, is in [KNOWN_ISSUES.md](KNOWN_ISSUES.md).
 | [INSTALL.md](INSTALL.md) | Requirements, installation and recovery |
 | [BUILDING.md](BUILDING.md) | How to recreate the source tree and build it |
 | [KNOWN_ISSUES.md](KNOWN_ISSUES.md) | Known problems, trade-offs and untested areas |
+| [docs/GAPPS.md](docs/GAPPS.md) | Google apps: what works, and how to install them |
 | [docs/SELINUX.md](docs/SELINUX.md) | State of the SELinux policy |
 | [docs/VENDOR_BINARIES.md](docs/VENDOR_BINARIES.md) | Defects in the MediaTek and Amazon binaries, and workarounds |
 | [docs/LITE_REPORTS.md](docs/LITE_REPORTS.md) | Test reports from the Lite |

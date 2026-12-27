@@ -1,0 +1,96 @@
+From 8476d5c343e2a3216baa82dd02485eda601fb748 Mon Sep 17 00:00:00 2001
+From: Sheldon <sheldon@localhost>
+Date: Sun, 27 Dec 2026 13:31:40 +0100
+Subject: [PATCH 14/14] sheldon: never overwrite the installed recovery
+
+The "update recovery" option of the SetupWizard and of the Updater runs
+install-recovery.sh, which writes our recovery.img to the recovery
+partition. That image has no amonet microloader, so TWRP would be lost.
+Hide the option, leave the script and the image out of vendor and do not
+install applypatch and its init service.
+---
+ Android.bp                            | 12 ++++++++++++
+ BoardConfig.mk                        |  4 ++++
+ device.mk                             |  3 +++
+ overlay-updater/AndroidManifest.xml   | 11 +++++++++++
+ overlay-updater/res/values/config.xml |  7 +++++++
+ 5 files changed, 37 insertions(+)
+ create mode 100644 overlay-updater/AndroidManifest.xml
+ create mode 100644 overlay-updater/res/values/config.xml
+
+diff --git a/Android.bp b/Android.bp
+index 6f8bf0e..994985a 100644
+--- a/Android.bp
++++ b/Android.bp
+@@ -16,3 +16,15 @@ runtime_resource_overlay {
+     // The device has no secure element, but com.android.se always runs
+     overrides: ["SecureElement"],
+ }
++
++runtime_resource_overlay {
++    name: "SheldonUpdaterOverlay",
++    product_specific: true,
++    sdk_version: "current",
++    resource_dirs: ["overlay-updater/res"],
++    manifest: "overlay-updater/AndroidManifest.xml",
++    // install-recovery.sh would write our recovery.img over TWRP and over
++    // the amonet microloader. Without applypatch and its init service it
++    // cannot run.
++    overrides: ["applypatch"],
++}
+diff --git a/BoardConfig.mk b/BoardConfig.mk
+index 11e7b8c..97157ab 100644
+--- a/BoardConfig.mk
++++ b/BoardConfig.mk
+@@ -30,3 +30,7 @@ SOONG_CONFIG_surfaceflinger_workarounds_force_hwc_layer_recreate_protected_to_1x
+ # (MALLOC_SVELTE). The MediaTek OMX/HWC blobs have heap bugs that Scudo turns
+ # into aborts (E104). Security trade-off documented; review before any release.
+ MALLOC_LOW_MEMORY := true
++
++# The installed recovery (TWRP with the amonet microloader) must not be
++# replaced: no install-recovery.sh and no recovery.img in vendor
++BOARD_NO_INSTALL_RECOVERY := true
+diff --git a/device.mk b/device.mk
+index 63dc585..f155eea 100644
+--- a/device.mk
++++ b/device.mk
+@@ -53,3 +53,6 @@ PRODUCT_DISABLE_SCUDO := true
+ # odrefresh rejects them and recompiles on the device (slow boots, missing
+ # system_server odex).
+ PRODUCT_ENABLE_UFFD_GC := false
++
++# Never replace the installed recovery (TWRP with the amonet microloader)
++PRODUCT_PACKAGES += SheldonUpdaterOverlay
+diff --git a/overlay-updater/AndroidManifest.xml b/overlay-updater/AndroidManifest.xml
+new file mode 100644
+index 0000000..afa5b5a
+--- /dev/null
++++ b/overlay-updater/AndroidManifest.xml
+@@ -0,0 +1,11 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- SPDX-FileCopyrightText: 2026 The LineageOS Project
++     SPDX-License-Identifier: Apache-2.0 -->
++<manifest xmlns:android="http://schemas.android.com/apk/res/android"
++    package="org.lineageos.updater.overlay.sheldon">
++    <application android:hasCode="false" />
++    <overlay
++        android:targetPackage="org.lineageos.updater"
++        android:priority="1"
++        android:isStatic="true" />
++</manifest>
+diff --git a/overlay-updater/res/values/config.xml b/overlay-updater/res/values/config.xml
+new file mode 100644
+index 0000000..c606850
+--- /dev/null
++++ b/overlay-updater/res/values/config.xml
+@@ -0,0 +1,7 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- SPDX-FileCopyrightText: 2026 The LineageOS Project
++     SPDX-License-Identifier: Apache-2.0 -->
++<resources>
++    <!-- Used by both the Updater and the SetupWizard -->
++    <bool name="config_hideRecoveryUpdate">true</bool>
++</resources>
+-- 
+2.53.0
+
