@@ -25,11 +25,11 @@ It writes `system`, `vendor` and `boot`. It does not write the bootloader, Trust
    sha256sum -c --ignore-missing SHA256SUMS
    ```
 
-2. Boot into TWRP. Wipe data and cache. **This erases your apps and settings.** It is needed from any other system **and from the older pre-releases too**, because the signing keys have changed. **From the first 2026-12-27 build you do not need the wipe:** install over it, and apps and settings stay. We did this several times on one device.
+2. Boot into TWRP. Wipe data and cache. **This erases your apps and settings.** It is needed from any other system **and from the older pre-releases too**, because the signing keys have changed. **From either 2026-12-27 build you do not need the wipe:** install over it, and apps and settings stay. We did this several times on one device.
 3. Copy the zip and install it:
 
    ```bash
-   adb push lineage-22.2-20261227_174116-UNOFFICIAL-sheldon.zip /data/rom.zip
+   adb push lineage-22.2-20261230_070758-UNOFFICIAL-sheldon.zip /data/rom.zip
    adb shell twrp install /data/rom.zip
    ```
 

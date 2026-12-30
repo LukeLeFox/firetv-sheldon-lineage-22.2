@@ -2,7 +2,7 @@
 
 The ROM does not include Google apps, and we do not host them: they are Google's proprietary files. Get them from the MindTheGapps project.
 
-**Tested on one sheldonp only**, with the 2026-12-27 builds and the development build before them:
+**Tested on one sheldonp only**, with the builds from 2026-12-27 to 2026-12-30 and the development build before them:
 
 | | |
 |---|---|
@@ -39,7 +39,7 @@ Do this **before the first start** of the ROM. These steps are a cleaned-up vers
 
 ## Updating the ROM
 
-The installer saves the Google apps and puts them back. It saves them in `/tmp`, which is in memory: they take about 394 MB on a device with less than 1 GB. We moved that folder to the internal storage first. With this step we updated four times in a row, up to the second 2026-12-27 build, and kept the Google apps, the other apps and the settings every time. **Without it the update has not been tested:**
+The installer saves the Google apps and puts them back. It saves them in `/tmp`, which is in memory: they take about 394 MB on a device with less than 1 GB. We moved that folder to the internal storage first. With this step we updated six times in a row, up to the 2026-12-30 build, and kept the Google apps, the other apps and the settings every time. **Without it the update has not been tested:**
 
 ```bash
 adb shell 'mkdir -p /data/bk-gapps /tmp/backupdir && mount --bind /data/bk-gapps /tmp/backupdir'

@@ -26,6 +26,8 @@ This port stands on other people's work.
 
 **My earlier work on LineageOS 18.1:** [remote reconnection fix and TV IR Control](https://github.com/LukeLeFox/firetv-sheldon-lineage-fixes). The IR codes come from [Flipper-IRDB](https://github.com/Lucaslhm/Flipper-IRDB) (CC0).
 
+**Testing:** [PhantomVr1133](https://github.com/PhantomVr1133) on the Lite, [Lorenzo567875](https://github.com/Lorenzo567875) on a sheldonp.
+
 **Tools:** Claude Code (Anthropic).
 
 If I missed or misattributed anything, tell me and I will correct it.

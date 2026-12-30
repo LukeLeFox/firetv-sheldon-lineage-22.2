@@ -12,7 +12,7 @@ We do not have a Lite. These results were reported by [PhantomVr1133](https://gi
 | A Bluetooth device other than the remote | Pass; the device is not named | 2 |
 | Installing an app | Pass | 2 |
 | Apps and features that worked on the previous build | Pass | 2 |
-| YouTube | Slow and laggy; app and resolution not known yet | 1 |
+| YouTube | Slow and laggy; app and resolution not known yet. The 2026-12-30 build fixes a possible cause, not confirmed | 1 |
 | Magisk 30.7 | Works | 1 |
 | Magisk 31.1 | Bootloop; going back to 30.7 fixed it | 1 |
 | SmartTube, Netflix, Disney+, Prime Video | Not tested | 2 |

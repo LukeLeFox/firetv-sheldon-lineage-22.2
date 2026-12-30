@@ -1,0 +1,150 @@
+From dcc020a2f608d3779700cb0f070e6cb194d2babc Mon Sep 17 00:00:00 2001
+From: Sheldon <sheldon@localhost>
+Date: Wed, 30 Dec 2026 07:43:58 +0100
+Subject: [PATCH] mm: vmscan: let kswapd reach the watermarks and sleep
+
+Drop the "stop kswapd early when nothing waits for it" changes
+(2c4e204d2f86, cb49e50e7910, 7b8a0ab46db3).
+
+With them balance_pgdat() returns after one pass when no allocation is
+waiting, but in this kernel kswapd only sleeps once every zone is above
+the high watermark. Below it, kswapd keeps calling balance_pgdat() at the
+lowest priority: about 1400 passes and 2 pages scanned per pass, a whole
+CPU used for minutes after boot and during video playback.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ mm/internal.h   |  1 -
+ mm/page_alloc.c |  9 ---------
+ mm/vmscan.c     | 19 ++++++-------------
+ 3 files changed, 6 insertions(+), 23 deletions(-)
+
+diff --git a/mm/internal.h b/mm/internal.h
+index e27f5752189c..d83afc995a49 100644
+--- a/mm/internal.h
++++ b/mm/internal.h
+@@ -207,7 +207,6 @@ extern void prep_compound_page(struct page *page, unsigned int order);
+ extern bool is_free_buddy_page(struct page *page);
+ #endif
+ extern int user_min_free_kbytes;
+-extern atomic_long_t kswapd_waiters;
+ 
+ #if defined CONFIG_COMPACTION || defined CONFIG_CMA
+ 
+diff --git a/mm/page_alloc.c b/mm/page_alloc.c
+index d3f4f7e09786..df76b8ca450f 100644
+--- a/mm/page_alloc.c
++++ b/mm/page_alloc.c
+@@ -68,8 +68,6 @@
+ #include <asm/div64.h>
+ #include "internal.h"
+ 
+-atomic_long_t kswapd_waiters = ATOMIC_LONG_INIT(0);
+-
+ /* prevent >1 _updater_ of zone percpu pageset ->high and ->batch fields */
+ static DEFINE_MUTEX(pcp_batch_high_lock);
+ #define MIN_PERCPU_PAGELIST_FRACTION	(8)
+@@ -3124,7 +3122,6 @@ __alloc_pages_slowpath(gfp_t gfp_mask, unsigned int order,
+ 	enum migrate_mode migration_mode = MIGRATE_ASYNC;
+ 	bool deferred_compaction = false;
+ 	int contended_compaction = COMPACT_CONTENDED_NONE;
+-	bool woke_kswapd = false;
+ 	bool used_vmpressure = false;
+ 
+ 	/*
+@@ -3156,10 +3153,6 @@ __alloc_pages_slowpath(gfp_t gfp_mask, unsigned int order,
+ 
+ retry:
+ 	if (gfp_mask & __GFP_KSWAPD_RECLAIM) {
+-		if (!woke_kswapd) {
+-			atomic_long_inc(&kswapd_waiters);
+-			woke_kswapd = true;
+-		}
+ 		if (!used_vmpressure)
+ 			used_vmpressure = vmpressure_inc_users(order);
+ 		wake_all_kswapds(order, ac);
+@@ -3318,8 +3311,6 @@ noretry:
+ 		goto got_pg;
+ nopage:
+ got_pg:
+-	if (woke_kswapd)
+-		atomic_long_dec(&kswapd_waiters);
+ 	if (used_vmpressure)
+ 		vmpressure_dec_users();
+ 	if (!page)
+diff --git a/mm/vmscan.c b/mm/vmscan.c
+index 4160887add15..41d10514c68d 100644
+--- a/mm/vmscan.c
++++ b/mm/vmscan.c
+@@ -2718,7 +2718,7 @@ retry:
+ 	return 0;
+ }
+ 
+-static bool pfmemalloc_watermark_ok(pg_data_t *pgdat, bool using_kswapd)
++static bool pfmemalloc_watermark_ok(pg_data_t *pgdat)
+ {
+ 	struct zone *zone;
+ 	unsigned long pfmemalloc_reserve = 0;
+@@ -2742,10 +2742,6 @@ static bool pfmemalloc_watermark_ok(pg_data_t *pgdat, bool using_kswapd)
+ 
+ 	wmark_ok = free_pages > pfmemalloc_reserve / 2;
+ 
+-	/* The throttled direct reclaimer is now a kswapd waiter */
+-	if (unlikely(!using_kswapd && !wmark_ok))
+-		atomic_long_inc(&kswapd_waiters);
+-
+ 	/* kswapd must be awake if processes are being throttled */
+ 	if (!wmark_ok && waitqueue_active(&pgdat->kswapd_wait)) {
+ 		pgdat->classzone_idx = min(pgdat->classzone_idx,
+@@ -2810,7 +2806,7 @@ static bool throttle_direct_reclaim(gfp_t gfp_mask, struct zonelist *zonelist,
+ 
+ 		/* Throttle based on the first usable node */
+ 		pgdat = zone->zone_pgdat;
+-		if (pfmemalloc_watermark_ok(pgdat, gfp_mask & __GFP_KSWAPD_RECLAIM))
++		if (pfmemalloc_watermark_ok(pgdat))
+ 			goto out;
+ 		break;
+ 	}
+@@ -2832,18 +2828,16 @@ static bool throttle_direct_reclaim(gfp_t gfp_mask, struct zonelist *zonelist,
+ 	 */
+ 	if (!(gfp_mask & __GFP_FS)) {
+ 		wait_event_interruptible_timeout(pgdat->pfmemalloc_wait,
+-			pfmemalloc_watermark_ok(pgdat, true), HZ);
++			pfmemalloc_watermark_ok(pgdat), HZ);
+ 
+ 		goto check_pending;
+ 	}
+ 
+ 	/* Throttle until kswapd wakes the process */
+ 	wait_event_killable(zone->zone_pgdat->pfmemalloc_wait,
+-		pfmemalloc_watermark_ok(pgdat, true));
++		pfmemalloc_watermark_ok(pgdat));
+ 
+ check_pending:
+-	if (unlikely(!(gfp_mask & __GFP_KSWAPD_RECLAIM)))
+-		atomic_long_dec(&kswapd_waiters);
+ 	if (fatal_signal_pending(current))
+ 		return true;
+ 
+@@ -3326,7 +3320,7 @@ static unsigned long balance_pgdat(pg_data_t *pgdat, int order,
+ 		 * able to safely make forward progress. Wake them
+ 		 */
+ 		if (waitqueue_active(&pgdat->pfmemalloc_wait) &&
+-				pfmemalloc_watermark_ok(pgdat, true))
++				pfmemalloc_watermark_ok(pgdat))
+ 			wake_up_all(&pgdat->pfmemalloc_wait);
+ 
+ 		/*
+@@ -3341,8 +3335,7 @@ static unsigned long balance_pgdat(pg_data_t *pgdat, int order,
+ 			order = sc.order = 0;
+ 
+ 		/* Check if kswapd should be suspending */
+-		if (try_to_freeze() || kthread_should_stop() ||
+-		    !atomic_long_read(&kswapd_waiters))
++		if (try_to_freeze() || kthread_should_stop())
+ 			break;
+ 
+ 		/*
+-- 
+2.53.0
+

@@ -11,7 +11,7 @@ cip=${CIP_URL:-https://git.kernel.org/pub/scm/linux/kernel/git/cip/linux-cip.git
 base=b9dafff4a5df
 tag=v4.4.302-cip116
 want_merge=62dfc3ddb3ef1ba7a764669566ada5c08275d310
-want=6f90d5b193bda065ef0f24fa2b6cd6c72eb06f65
+want=7841ff72eff1e3e1667297dc61067a1f44733e0d
 files='arch/arm64/mm/proc.S drivers/mmc/host/mtk-sd.c drivers/nfc/fdp/i2c.c
   drivers/usb/gadget/function/rndis.c drivers/watchdog/mtk_wdt.c fs/f2fs/inline.c
   fs/f2fs/super.c fs/gfs2/glops.c include/linux/leds.h include/linux/skbuff.h

@@ -3,7 +3,7 @@
 Sources for an unofficial port of LineageOS 22.2 (Android 15) to the Amazon Fire TV Stick 3rd Gen and Lite (MediaTek MT8695).
 
 > [!WARNING]
-> **The current release is 2026-12-27, second build** (`20261227_174116` in the file name). It works well on our Fire TV Stick 3rd Gen, the only device we have. It is still a `userdebug` build: install it only if you can recover a device that does not boot.
+> **The current release is 2026-12-30** (`20261230_070758` in the file name). It works well on our Fire TV Stick 3rd Gen, the only device we have. It is still a `userdebug` build: install it only if you can recover a device that does not boot.
 
 > [!CAUTION]
 > **Using the 2026-12-23 or 2026-12-24 build? Never turn on "update recovery"**, in the first setup or in the Updater app. It would write a recovery without the amonet microloader over TWRP. The option is gone since the 2026-12-27 build.
@@ -29,6 +29,7 @@ Tested on sheldonp, over several development builds. Not every item was repeated
 | Hardware video decoding | H.264 and VP9 at 1080p |
 | SmartTube, Netflix, Disney+, Prime Video | With root ADB off. Longest runs: Netflix 1 h 55 min, Disney+ 78 minutes, SmartTube 1 hour, Prime Video 1 hour |
 | SELinux enforcing | Since the 2026-12-24 build, with little use so far: see [docs/SELINUX.md](docs/SELINUX.md) |
+| CPU use when idle | About 1% to 4% on the home screen since the 2026-12-30 build. Before, 26%, because of [a kernel defect](KNOWN_ISSUES.md) |
 | TV standby and wake-up | Follows the TV through HDMI-CEC. Longest standby checked: 18 hours, with no restart or crash |
 | TV remote through HDMI-CEC | Menu navigation with the remote of a Samsung TV. Volume and input switching are not tested |
 | Google apps | Optional, not included. Sign-in and the Play Store work, and ROM updates keep them. Tested on one device: see [docs/GAPPS.md](docs/GAPPS.md) |

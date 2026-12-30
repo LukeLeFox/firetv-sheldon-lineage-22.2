@@ -1,0 +1,29 @@
+From 2e262cbeacd615bd47f88c3693e1a1ab4c49c1d7 Mon Sep 17 00:00:00 2001
+From: Sheldon <sheldon@localhost>
+Date: Wed, 30 Dec 2026 08:07:43 +0100
+Subject: [PATCH] sheldon: start idle jobs after 5 minutes on external power
+ too
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ overlay-lowram/res/values/config.xml | 6 ++++++
+ 1 file changed, 6 insertions(+)
+
+diff --git a/overlay-lowram/res/values/config.xml b/overlay-lowram/res/values/config.xml
+index 6de6ee7..76678d9 100644
+--- a/overlay-lowram/res/values/config.xml
++++ b/overlay-lowram/res/values/config.xml
+@@ -5,4 +5,10 @@
+     <!-- Do not start the input method unless the focused view is a text
+          editor. -->
+     <bool name="config_preventImeStartupUnlessTextEditor">true</bool>
++
++    <!-- Idle jobs, such as the app optimization, start 5 minutes after the
++         screen goes off. The Android TV overlay already sets this for the
++         other threshold, but a device that is always on external power uses
++         this one, which would stay at 31 minutes. -->
++    <integer name="config_jobSchedulerInactivityIdleThresholdOnStablePower">300000</integer>
+ </resources>
+-- 
+2.53.0
+
