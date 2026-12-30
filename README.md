@@ -3,7 +3,7 @@
 Sources for an unofficial port of LineageOS 22.2 (Android 15) to the Amazon Fire TV Stick 3rd Gen and Lite (MediaTek MT8695).
 
 > [!WARNING]
-> **The current release is 2026-12-30** (`20261230_070758` in the file name). It works well on our Fire TV Stick 3rd Gen, the only device we have. It is still a `userdebug` build: install it only if you can recover a device that does not boot.
+> **The current release is 2026-12-30** (`20261230_070758` in the file name). We tested it over USB on our Fire TV Stick 3rd Gen, the only device we have, **but not yet with a TV or with protected video** (Netflix, Disney+, Prime Video). The previous build passed those tests. It is still a `userdebug` build: install it only if you can recover a device that does not boot.
 
 > [!CAUTION]
 > **Using the 2026-12-23 or 2026-12-24 build? Never turn on "update recovery"**, in the first setup or in the Updater app. It would write a recovery without the amonet microloader over TWRP. The option is gone since the 2026-12-27 build.
