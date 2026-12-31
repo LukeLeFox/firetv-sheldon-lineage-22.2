@@ -3,7 +3,7 @@
 Sources for an unofficial port of LineageOS 22.2 (Android 15) to the Amazon Fire TV Stick 3rd Gen and Lite (MediaTek MT8695).
 
 > [!WARNING]
-> **The current release is 2026-12-30** (`20261230_070758` in the file name). We tested it over USB on our Fire TV Stick 3rd Gen, the only device we have, **but not yet with a TV or with protected video** (Netflix, Disney+, Prime Video). The previous build passed those tests. It is still a `userdebug` build: install it only if you can recover a device that does not boot.
+> **The current release is 2026-12-31** (`20261231_222538` in the file name). We tested it over USB on our Fire TV Stick 3rd Gen, the only device we have, **but not yet with a TV or with protected video** (Netflix, Disney+, Prime Video). The 2026-12-27 builds played protected video. It is still a `userdebug` build: install it only if you can recover a device that does not boot.
 
 > [!CAUTION]
 > **Using the 2026-12-23 or 2026-12-24 build? Never turn on "update recovery"**, in the first setup or in the Updater app. It would write a recovery without the amonet microloader over TWRP. The option is gone since the 2026-12-27 build.
@@ -26,7 +26,7 @@ Tested on sheldonp, over several development builds. Not every item was repeated
 |---|---|
 | Boot, setup, Wi-Fi, audio | The `wpa_supplicant` crash when Wi-Fi was turned off is worked around since the 2026-12-27 builds |
 | Amazon remote over Bluetooth | Pairing, and reconnection after a reboot |
-| Hardware video decoding | H.264 and VP9 at 1080p |
+| Hardware video decoding | H.264 and VP9 at 1080p. The chip has no AV1 decoder: AV1 runs on the CPU, and since the 2026-12-31 build it is offered to apps only up to 720p |
 | SmartTube, Netflix, Disney+, Prime Video | With root ADB off. Longest runs: Netflix 1 h 55 min, Disney+ 78 minutes, SmartTube 1 hour, Prime Video 1 hour |
 | SELinux enforcing | Since the 2026-12-24 build, with little use so far: see [docs/SELINUX.md](docs/SELINUX.md) |
 | CPU use when idle | About 1% to 4% on the home screen since the 2026-12-30 build. Before, 26%, because of [a kernel defect](KNOWN_ISSUES.md) |

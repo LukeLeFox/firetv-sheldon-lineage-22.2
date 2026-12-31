@@ -23,7 +23,7 @@ We do not have a Lite. These results were reported by [PhantomVr1133](https://gi
 
 ## Problems in report 2
 
-- **Google Play services crashed when starting.** This ROM does not include Google apps. Package and version are not known yet.
+- **Google Play services crashed when starting.** This ROM does not include Google apps. Package and version are not known yet. We saw a crash at the same point once on our sheldonp, at the first start after installing the 2026-12-31 build: Google Play services restarted by itself within a second. The cause is not known.
 - **`wpa_supplicant` aborted.** Probably the known crash described in [VENDOR_BINARIES.md](VENDOR_BINARIES.md); we have not seen the trace.
 - **Possible unexplained restart.** The device had been up for 3 minutes, about 9 minutes after a planned reboot. The boot history shows `shutdown,userrequested`, which may or may not be the same event.
 - **SELinux denials** were logged at every stage. We have only the counts, so we cannot say whether they matter.

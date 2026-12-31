@@ -1,0 +1,64 @@
+From bb977c85423f29eadf859efbff6edc9b958bebe4 Mon Sep 17 00:00:00 2001
+From: Sheldon <sheldon@localhost>
+Date: Wed, 30 Dec 2026 21:46:27 +0100
+Subject: [PATCH] TwoPanelSettings: delay the focus only for screen readers
+
+With any accessibility service enabled, even one that only filters keys,
+going back moved the focus only at the end of the 1 second slide. Check
+for services with spoken or braille feedback instead.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Change-Id: I40cbe769a5537425b127952a30b63f6bdb97c98e
+---
+ .../twopanelsettings/TwoPanelSettingsFragment.java | 14 ++++++++++----
+ 1 file changed, 10 insertions(+), 4 deletions(-)
+
+diff --git a/TwoPanelSettingsLib/src/com/android/tv/twopanelsettings/TwoPanelSettingsFragment.java b/TwoPanelSettingsLib/src/com/android/tv/twopanelsettings/TwoPanelSettingsFragment.java
+index 0f5642c..59001b8 100644
+--- a/TwoPanelSettingsLib/src/com/android/tv/twopanelsettings/TwoPanelSettingsFragment.java
++++ b/TwoPanelSettingsLib/src/com/android/tv/twopanelsettings/TwoPanelSettingsFragment.java
+@@ -20,6 +20,7 @@ import static com.android.tv.twopanelsettings.slices.SlicesConstants.EXTRA_PREFE
+ import static com.android.tv.twopanelsettings.slices.SlicesConstants.EXTRA_PREFERENCE_INFO_TEXT;
+ import static com.android.tv.twopanelsettings.slices.SlicesConstants.EXTRA_PREFERENCE_INFO_TITLE_ICON;
+ 
++import android.accessibilityservice.AccessibilityServiceInfo;
+ import android.animation.Animator;
+ import android.animation.AnimatorListenerAdapter;
+ import android.animation.AnimatorSet;
+@@ -36,7 +37,6 @@ import android.media.AudioManager;
+ import android.net.Uri;
+ import android.os.Bundle;
+ import android.os.Handler;
+-import android.provider.Settings;
+ import android.text.TextUtils;
+ import android.transition.Fade;
+ import android.util.Log;
+@@ -46,6 +46,7 @@ import android.view.MotionEvent;
+ import android.view.View;
+ import android.view.ViewGroup;
+ import android.view.ViewTreeObserver.OnGlobalLayoutListener;
++import android.view.accessibility.AccessibilityManager;
+ import android.view.animation.AnimationUtils;
+ import android.view.inputmethod.InputMethodManager;
+ import android.widget.HorizontalScrollView;
+@@ -352,9 +353,14 @@ public abstract class TwoPanelSettingsFragment extends Fragment implements
+         if (getActivity() == null) {
+             return false;
+         }
+-        return Settings.Secure.getInt(
+-                getActivity().getContentResolver(),
+-                Settings.Secure.ACCESSIBILITY_ENABLED, 0) == 1;
++        // Only services that describe the screen need the delayed focus. Others, such as key
++        // remappers, also set ACCESSIBILITY_ENABLED but give no spoken or braille feedback.
++        final AccessibilityManager accessibilityManager =
++                getActivity().getSystemService(AccessibilityManager.class);
++        return accessibilityManager != null && accessibilityManager.isEnabled()
++                && !accessibilityManager.getEnabledAccessibilityServiceList(
++                        AccessibilityServiceInfo.FEEDBACK_SPOKEN
++                                | AccessibilityServiceInfo.FEEDBACK_BRAILLE).isEmpty();
+     }
+ 
+     private void updateAccessibilityTitle(Fragment fragment) {
+-- 
+2.53.0
+

@@ -1,0 +1,31 @@
+From 01e2f03b8a3c428bc7feab0d36cc266f7e2e02c1 Mon Sep 17 00:00:00 2001
+From: Sheldon <sheldon@localhost>
+Date: Wed, 30 Dec 2026 21:46:27 +0100
+Subject: [PATCH] mt8695-common: use the slow-cpu limits for software codecs
+
+The SoC has no AV1 decoder. dav1d reaches 26-29 fps at 1080p on the
+sheldonp, but it is advertised up to 2048x1024, so apps can pick AV1 and
+stutter. The slow-cpu variant of the platform limits it to 720p. H.264,
+HEVC and VP9 keep using the hardware decoders at 1080p.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ configs/media/media_codecs.xml | 2 ++
+ 1 file changed, 2 insertions(+)
+
+diff --git a/configs/media/media_codecs.xml b/configs/media/media_codecs.xml
+index 9089fdc..f3521ac 100644
+--- a/configs/media/media_codecs.xml
++++ b/configs/media/media_codecs.xml
+@@ -79,6 +79,8 @@ Only the three quirks included above are recognized at this point:
+ <MediaCodecs>
+     <Settings>
+         <Setting name="max-video-encoder-input-buffers" value="10" />
++        <!-- 4x Cortex-A53: 1080p AV1 decodes below 30 fps in software. Limit software codecs to 720p. -->
++        <Variant name="slow-cpu" enabled="true" update="true" />
+     </Settings>
+     <Include href="media_codecs_mediatek_video.xml" />
+     <Include href="media_codecs_google_audio.xml" />
+-- 
+2.53.0
+
